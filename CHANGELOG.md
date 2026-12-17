@@ -4,6 +4,13 @@ All notable changes to `stkcraft-time` are documented here.
 
 The format follows Keep a Changelog. This crate uses semantic versioning.
 
+## [0.2.4] - 2026-12-17
+
+### Fixed
+
+- Preserve original numerical-reference JSON bytes by keeping their Git attribute exceptions after generic presentation rules. Cross-platform publishing no longer treats original CRLF evidence as uncommitted changes.
+- Add a regression covering every original CRLF JSON capture without changing reference values. This version completes the registry publication blocked in 0.2.3.
+
 ## [0.2.3] - 2026-12-17
 
 ### Fixed

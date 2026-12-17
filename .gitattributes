@@ -7,14 +7,6 @@
 *.csv text eol=lf
 *.tls text eol=lf
 *.yml text eol=lf
-tests/kernels/*.tsc -text -whitespace
-docs/reference/kernel-date-native/** -text -whitespace
-docs/reference/kernel-date-grammar-native/** -text -whitespace
-docs/reference/native-jdutc/** -text -whitespace
-tests/reference/native-jdutc/** -text -whitespace
-tests/reference/sclk-partition/** -text -whitespace
-tests/reference/wgc-gps/** -text -whitespace
-tests/reference/wgc-gps-input/** -text -whitespace
 
 # Preserve approved VI asset bytes across every checkout platform.
 *.mjs text eol=lf
@@ -23,3 +15,12 @@ tests/reference/wgc-gps-input/** -text -whitespace
 *.json text eol=lf
 *.jpg binary
 docs/site/brand/** -text -whitespace
+
+tests/kernels/*.tsc -text -whitespace
+docs/reference/kernel-date-native/** -text -whitespace
+docs/reference/kernel-date-grammar-native/** -text -whitespace
+docs/reference/native-jdutc/** -text -whitespace
+tests/reference/native-jdutc/** -text -whitespace
+tests/reference/sclk-partition/** -text -whitespace
+tests/reference/wgc-gps/** -text -whitespace
+tests/reference/wgc-gps-input/** -text -whitespace

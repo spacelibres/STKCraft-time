@@ -11,6 +11,13 @@ class PresentationAssets(unittest.TestCase):
     def test_git_preserves_original_asset_bytes(self):
         result=subprocess.check_output(['git','check-attr','text','--','docs/site/brand/palettes.json'],cwd=ROOT,text=True)
         self.assertTrue(result.rstrip().endswith(': unset'),result)
+    def test_original_reference_json_is_never_normalized(self):
+        paths=list((ROOT/'docs/reference').rglob('*.json'))+list((ROOT/'tests/reference').rglob('*.json'))
+        protected=[p for p in paths if b'\r\n' in p.read_bytes()]
+        self.assertTrue(protected)
+        for path in protected:
+            result=subprocess.check_output(['git','check-attr','text','--',str(path.relative_to(ROOT))],cwd=ROOT,text=True)
+            self.assertTrue(result.rstrip().endswith(': unset'),result)
     def test_official_vi_masters_match_the_pinned_source(self):
         directory=ROOT/'docs/site/brand'
         provenance=json.loads((directory/'provenance.json').read_text())
