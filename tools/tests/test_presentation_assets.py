@@ -3,10 +3,14 @@ import hashlib
 import json
 from pathlib import Path
 import tomllib
+import subprocess
 import unittest
 
 ROOT=Path(__file__).resolve().parents[2]
 class PresentationAssets(unittest.TestCase):
+    def test_git_preserves_original_asset_bytes(self):
+        result=subprocess.check_output(['git','check-attr','text','--','docs/site/brand/palettes.json'],cwd=ROOT,text=True)
+        self.assertTrue(result.rstrip().endswith(': unset'),result)
     def test_official_vi_masters_match_the_pinned_source(self):
         directory=ROOT/'docs/site/brand'
         provenance=json.loads((directory/'provenance.json').read_text())

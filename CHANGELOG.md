@@ -4,7 +4,18 @@ All notable changes to `stkcraft-time` are documented here.
 
 The format follows Keep a Changelog. This crate uses semantic versioning.
 
+## [0.2.3] - 2026-12-17
+
+### Fixed
+
+- Preserve pinned VI resource bytes across Windows and Unix Git checkouts so
+  the same original SVG and palette hashes can be verified everywhere.
+- Supersede the 0.2.2 candidate before registry publication and keep the portal,
+  Rust crate and language adapters on the same release version.
+
 ## [0.2.2] - 2026-12-17
+
+This candidate was superseded before registry publication by 0.2.3.
 
 ### Added
 
