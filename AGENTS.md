@@ -6,7 +6,7 @@ These rules apply to every change made in this repository.
 
 - Code comments, scientific contracts, changelogs, release notes, commit messages
   and Agent Skills remain English.
-- User-facing pages support English and Simplified Chinese. Reviewed translation
+- User-facing pages support the 22 locales in docs/PRESENTATION.md. Translation
   catalogs and localization tests are explicit exceptions to the English rule.
 - Preserve API identifiers, scientific values, kernel text and original reference
   evidence. Translation must never alter requests or numerical serialization.

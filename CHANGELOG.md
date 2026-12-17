@@ -4,6 +4,16 @@ All notable changes to `stkcraft-time` are documented here.
 
 The format follows Keep a Changelog. This crate uses semantic versioning.
 
+## [0.2.6] - 2026-12-18
+
+### Added
+
+- Expand the language selector from two to 22 locales, including Traditional
+  Chinese and right-to-left Arabic, Persian and Hebrew. Load translations
+  on demand and preserve original scientific values and placeholders.
+- Check every translation catalog against the English source keys and
+  protect example dates and distance thresholds against translation errors.
+
 ## [0.2.5] - 2026-12-17
 
 ### Fixed

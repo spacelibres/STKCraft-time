@@ -17,7 +17,7 @@ Deployment is a separate workflow outcome from crate publication.
 
 ## Presentation contract
 
-- English and Simplified Chinese are available from the language selector.
+- 22 locales are available from the language selector.
   `?lang=en` and `?lang=zh-CN` override the stored selection.
 - Language, dark/light mode and the selected official palette are persisted
   under `stkcraft.presentation.v1`. Invalid preferences fall back safely.
@@ -25,7 +25,7 @@ Deployment is a separate workflow outcome from crate publication.
   Keyboard focus and reduced-motion preferences remain supported.
 - Translation changes presentation only. Scientific values, leap-second labels,
   API names, source code and original evidence remain unchanged.
-- English scientific contracts are authoritative. Chinese technical translations
+- English scientific contracts are authoritative. Localized technical translations
   are explicitly pending native technical review.
 - Translation resources may contain non-English text. Code comments, release
   records and scientific contract documents remain English.
@@ -41,3 +41,16 @@ The checks cover translation completeness, version links, exact numerical text,
 palette provenance and SVG hashes. Browser checks additionally cover both themes,
 language switching and narrow layouts. Screenshots are retained in
 `docs/screenshots/vi`; they are captures of the identified development build.
+
+## Locale coverage
+
+The language selector follows the [LEOPNT](https://leopnt.cn/) locale list
+observed on 2026-12-18. The supported tags are
+`zh-CN`, `zh-TW`, `en`, `ja`, `ko`, `es`, `fr`, `de`, `it`, `pt`, `ru`, `ar`, `fa`, `he`, `hi`, `id`, `nl`, `pl`, `th`, `tr`, `uk`, `vi`.
+
+Use any listed tag in the URL, for example `?lang=ar` or `?lang=zh-TW`.
+Arabic, Persian and Hebrew use right-to-left layouts. Code and raw data
+retain their original order. Only the selected translation is loaded.
+The additional catalogs use machine translation of public interface strings
+and OpenCC for Traditional Chinese, with targeted terminology corrections.
+Native technical review is pending. No user data is sent for translation.

@@ -24,3 +24,29 @@ test('palette provenance and release links are pinned',()=>{
  const version=JSON.parse(read('content.json')).version;
  assert.ok(read('index.html').includes('cargo add stkcraft-time@'+version));
 });
+
+import {languages,direction,normalizeLocale as normalize} from '../core.mjs';
+test('all 22 locales preserve placeholders, scientific examples and raw values',()=>{
+ const load=locale=>JSON.parse(readFileSync(new URL('../'+locale+'.json',import.meta.url)));
+ const keys=Object.keys(load('zh-CN')).sort();
+ assert.deepEqual(Object.keys(languages),'zh-CN zh-TW en ja ko es fr de it pt ru ar fa he hi id nl pl th tr uk vi'.split(' '));
+ assert.equal(normalize('zh-Hant-HK'),'zh-TW');
+ assert.equal(normalize('zh-Hans-TW'),'zh-CN');
+ assert.equal(normalize('pt_BR'),'pt');
+ assert.equal(normalize('../../fr'),'en');
+ for(const locale of Object.keys(languages)){
+  assert.equal(normalize(locale),locale);
+  assert.equal(direction(locale),['ar','he','fa'].includes(locale)?'rtl':'ltr');
+  if(locale==='en')continue;
+  const catalog=load(locale);
+  assert.deepEqual(Object.keys(catalog).sort(),keys);
+  for(const key of keys){
+   const value=catalog[key];
+   assert.ok(value.trim(),locale+' '+key);
+   const tokens=s=>(s.match(/\{[A-Za-z]+\}|400,000|2016|2017-01-01|J2000|PCK00011|NaifEt|TimeContext|ScientificContext/g)??[]).sort();
+   assert.deepEqual(tokens(value),tokens(key),locale+' '+key);
+  }
+  assert.equal(translateText('Language',locale,catalog),catalog.Language);
+  for(const raw of ['-0.000000001','536500868.6839298','2016-12-31T23:59:60.5Z','IAU_MOON'])assert.equal(translateText(raw,locale,catalog),raw);
+ }
+});
