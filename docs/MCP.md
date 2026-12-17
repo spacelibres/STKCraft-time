@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/spacelibres/STKCraft_web/main/public/brand/albatross.png" alt="STKCraft — Albatross" width="72">
+  <img src="site/brand/albatross.svg" alt="STKCraft — Albatross" width="72">
 </p>
 
 <p align="center">

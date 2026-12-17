@@ -4,10 +4,12 @@ These rules apply to every change made in this repository.
 
 ## Language
 
-- All repository content must be in English: code, comments,
-  documentation, changelog entries, commit messages, skills and example
-  output.
-- Do not add Chinese text or Chinese-localized UI labels.
+- Code comments, scientific contracts, changelogs, release notes, commit messages
+  and Agent Skills remain English.
+- User-facing pages support English and Simplified Chinese. Reviewed translation
+  catalogs and localization tests are explicit exceptions to the English rule.
+- Preserve API identifiers, scientific values, kernel text and original reference
+  evidence. Translation must never alter requests or numerical serialization.
 
 ## Changelog is mandatory
 

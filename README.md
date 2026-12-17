@@ -1,8 +1,15 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/spacelibres/STKCraft_web/main/public/brand/albatross.png" alt="STKCraft — Albatross" width="128">
+  <img src="docs/site/brand/albatross.svg" alt="STKCraft — Albatross" width="128">
 </p>
 
 # STKCraft-time
+
+English / Simplified Chinese presentation: [Time documentation portal](https://spacelibres.github.io/STKCraft-time/).
+See [visual identity and localization](docs/PRESENTATION.md) and
+[Webhook operations](docs/WEBHOOKS.md) for configuration and verification.
+
+[![Bilingual Time portal](docs/screenshots/vi/time-zh-dark.jpg)](docs/screenshots/vi/time-zh-dark.jpg)
+
 
 **STKCraft project:** <https://www.stkcraft.com>
 **Repository:** <https://github.com/spacelibres/STKCraft-time>
@@ -36,13 +43,13 @@ NPARSD operation order; see [ATTRIBUTION.md](ATTRIBUTION.md) for provenance.
 - **Reference:** `cargo doc --open`
 
 **Install:** `cargo add stkcraft-time`, or add
-`stkcraft-time = "0.2.1"` to `[dependencies]`. With `no_std`, use `default-features = false`.
+`stkcraft-time = "0.2.2"` to `[dependencies]`. With `no_std`, use `default-features = false`.
 
 ## Project status
 
-- Latest release: **v0.2.1** on GitHub Releases, including release-mode
+- Latest release: **v0.2.2** on GitHub Releases, including release-mode
   binaries for Linux, macOS (x86_64 and arm64) and Windows.
-- Published on crates.io as **`stkcraft-time` 0.2.1**, with API docs on
+- Published on crates.io as **`stkcraft-time` 0.2.2**, with API docs on
   [docs.rs](https://docs.rs/stkcraft-time).
 - Minimum supported Rust version: **1.75**.
 - The library is `no_std` compatible with `alloc`; the optional MCP server
@@ -56,13 +63,13 @@ cargo add stkcraft-time
 
 ```toml
 [dependencies]
-stkcraft-time = "0.2.1"
+stkcraft-time = "0.2.2"
 ```
 
 `no_std` plus `alloc`:
 
 ```toml
-stkcraft-time = { version = "0.2.1", default-features = false }
+stkcraft-time = { version = "0.2.2", default-features = false }
 ```
 
 The MCP server and the validation binaries are optional:
@@ -74,7 +81,7 @@ cargo install stkcraft-time --features mcp --bin stkcraft-mcp
 To track the repository instead of a crates.io release, pin a tag:
 
 ```toml
-stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.1" }
+stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.2" }
 ```
 
 ## Releases
@@ -744,7 +751,7 @@ python tools/wgc2_compare.py        # live WGC2 (CSPICE front-end) check
 The library is `no_std` compatible with `alloc`:
 
 ```toml
-stkcraft-time = { version = "0.2.1", default-features = false }
+stkcraft-time = { version = "0.2.2", default-features = false }
 ```
 
 In `no_std` builds, `libm` supplies `sin`, `cos`, `floor` and `round`;

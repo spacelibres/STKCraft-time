@@ -4,6 +4,23 @@ All notable changes to `stkcraft-time` are documented here.
 
 The format follows Keep a Changelog. This crate uses semantic versioning.
 
+## [0.2.2] - 2026-12-17
+
+### Added
+
+- Add a responsive English and Simplified Chinese documentation portal with
+  persistent language, six official spacelibre palettes and light/dark modes.
+- Pin official VI assets and provenance; add translation and asset integrity
+  checks and a verified GitHub Pages deployment workflow.
+- Add secret-safe Webhook configuration and delivery auditing for both projects.
+
+### Changed
+
+- Allow user-facing translations while keeping scientific contracts, identifiers,
+  raw values, original evidence and release records in their original language.
+- Synchronize Rust and language adapter release metadata without changing the
+  numerical calculation algorithms.
+
 ## [0.2.1] - 2026-11-13
 
 ### Fixed
