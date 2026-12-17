@@ -11,6 +11,11 @@ class PresentationAssets(unittest.TestCase):
     def test_git_preserves_original_asset_bytes(self):
         result=subprocess.check_output(['git','check-attr','text','--','docs/site/brand/palettes.json'],cwd=ROOT,text=True)
         self.assertTrue(result.rstrip().endswith(': unset'),result)
+    def test_example_lock_keeps_the_original_third_party_version(self):
+        lock=tomllib.loads((ROOT/"examples/cortex-m-utc-et/Cargo.lock").read_text())
+        package=next(p for p in lock["package"] if p["name"]=="rustc_version")
+        self.assertEqual(package["version"],"0.2.3")
+        self.assertEqual(package["checksum"],"138e3e0acb6c9fb258b19b67cb8abd63c00679d2851805ea151465464fe9030a")
     def test_original_reference_json_is_never_normalized(self):
         paths=list((ROOT/'docs/reference').rglob('*.json'))+list((ROOT/'tests/reference').rglob('*.json'))
         protected=[p for p in paths if b'\r\n' in p.read_bytes()]

@@ -4,6 +4,13 @@ All notable changes to `stkcraft-time` are documented here.
 
 The format follows Keep a Changelog. This crate uses semantic versioning.
 
+## [0.2.5] - 2026-12-17
+
+### Fixed
+
+- Restore the original third-party compiler-version dependency in the Cortex-M example lockfile. Version synchronization now updates STKCraft package records without altering unrelated pinned dependencies.
+- Add a lockfile regression and verify the example with Cargo locked resolution before publication. This release supersedes the untagged 0.2.4 candidate.
+
 ## [0.2.4] - 2026-12-17
 
 ### Fixed
