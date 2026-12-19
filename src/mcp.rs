@@ -13,7 +13,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use serde_json::{json, Value};
 
-use crate::calendar::{jdn_to_calendar, Calendar};
+use crate::calendar::{checked_jdn_to_calendar, Calendar};
 use crate::convert::{
     et_to_utc, tai_to_gps, tai_to_tt, tai_to_utc, ut1_to_utc, utc_to_et, utc_to_tai, utc_to_ut1,
 };
@@ -576,8 +576,8 @@ fn call_tool(
                 "coverage": {
                     "first_jdn": first_jdn,
                     "last_jdn": last_jdn,
-                    "first_date": date_json(first_jdn),
-                    "last_date": date_json(last_jdn)
+                    "first_date": date_json(first_jdn)?,
+                    "last_date": date_json(last_jdn)?
                 },
                 "entries": entries,
                 "source": format!("{:?}", lsk.source()),
@@ -589,7 +589,7 @@ fn call_tool(
             let jdn = date_jdn(args)?;
             Ok(json!({
                 "jdn": jdn,
-                "date": date_json(jdn),
+                "date": date_json(jdn)?,
                 "delta_at": lsk.delta_at_for_jdn(jdn)
             }))
         }
@@ -947,8 +947,6 @@ fn utc_arg(args: &Value) -> Result<UtcDateTime, String> {
 
 fn date_jdn(args: &Value) -> Result<i64, String> {
     if let Some(jdn) = args.get("jdn").and_then(Value::as_i64) {
-        crate::calendar::checked_jdn_to_calendar(jdn, Calendar::Gregorian)
-            .map_err(|e| e.to_string())?;
         return Ok(jdn);
     }
 
@@ -961,13 +959,14 @@ fn date_jdn(args: &Value) -> Result<i64, String> {
     .map_err(|error| error.to_string())
 }
 
-fn date_json(jdn: i64) -> Value {
-    let (year, month, day) = jdn_to_calendar(jdn, Calendar::Gregorian);
-    json!({
+fn date_json(jdn: i64) -> Result<Value, String> {
+    let (year, month, day) =
+        checked_jdn_to_calendar(jdn, Calendar::Gregorian).map_err(|e| e.to_string())?;
+    Ok(json!({
         "year": year,
         "month": month,
         "day": day
-    })
+    }))
 }
 
 fn epoch_json(epoch: Epoch) -> Value {

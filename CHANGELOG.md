@@ -19,6 +19,10 @@ The format follows Keep a Changelog. This crate uses semantic versioning.
 
 ### Fixed
 
+- Check Gregorian output years for MCP delta-AT and coverage dates, including
+  Julian or mixed-calendar inputs near the supported year limits.
+- Update the Rust and WASM lockfiles to Serde 1.0.230 so locked builds
+  no longer depend on the withdrawn 1.0.229 packages.
 - Quote the binary-package selector in CI so GitHub starts the native
   clock checks on each supported operating system.
 - Reject missing offsets on native clock string paths and prevent decoded

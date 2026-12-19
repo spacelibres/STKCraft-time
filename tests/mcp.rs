@@ -717,6 +717,14 @@ fn wgc_formats_keep_json_cell_types_and_report_invalid_inputs() {
         ("gps_to_tai", json!({"gps_seconds":1e100})),
         ("et_to_utc", json!({"et":1e100})),
         ("delta_at", json!({"jdn":i64::MAX})),
+        (
+            "delta_at",
+            json!({"year":i32::MAX,"month":12,"day":31,"calendar":"julian"}),
+        ),
+        (
+            "delta_at",
+            json!({"year":i32::MIN,"month":1,"day":1,"calendar":"mixed"}),
+        ),
         ("lsk_info", json!({"lsk_path":42})),
         (
             "format_utc",
