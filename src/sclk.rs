@@ -43,7 +43,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use crate::convert::{tai_to_et, tai_to_tt};
+use crate::convert::tai_to_et;
 use crate::epoch::Epoch;
 use crate::error::TimeError;
 use crate::leap::LeapSecondTable;
@@ -781,7 +781,8 @@ impl SclkKernel {
     pub fn tai_to_ticks(&self, epoch: Epoch, lsk: &LeapSecondTable) -> Result<f64, TimeError> {
         let parallel = match self.time_system {
             SclkTimeSystem::Tdb => tai_to_et(epoch, lsk),
-            SclkTimeSystem::Tdt => tai_to_tt(epoch, lsk),
+            // TDT coefficients follow the supplied SPICE kernel in both directions.
+            SclkTimeSystem::Tdt => epoch.tai_seconds() + lsk.delta_t_a - 43_200.0,
         };
         self.ticks_from_parallel(parallel)
     }

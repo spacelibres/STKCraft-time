@@ -112,7 +112,14 @@ tools have no `lsk_path` argument. UTC tools accept `calendar`: `gregorian`
 | `etcal` | `et`, optional `precision` | SPICE calendar string. |
 
 EOP tools also accept `eop_series` (`a`, `b`, `final`) and
-`observed_only` (boolean). `sclk_path` must be a type-1 SCLK kernel.
+`observed_only` (boolean). The UT1 tools return an `eop` object with
+`start_mjd`, `end_mjd`, `interpolated` and `uses_prediction`. A prediction
+at the upper endpoint contributes only when interpolation uses it. Select
+`observed_only: true` to filter predictions before conversion.
+
+`sclk_path` must be a type-1 SCLK kernel. Supply one of ticks and clock
+string. When passing a returned TAI object back to the service, the exact
+`sec` and `nanos` fields take priority and `tai_seconds` must agree.
 
 The WGC calendar `system` is one of `UTC`, `TDB`, `TT`, `TDT`, or `GPS`.
 For `wgc_format_output`, use the uppercase format names and numeric CUSTOM

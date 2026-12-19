@@ -81,7 +81,7 @@ fn main() {
                     .and_then(|tai| ut1_minus_utc(tai, &lsk, &eop));
                 match result {
                     Ok(ut1) => {
-                        writeln!(out, "{value},{ut1:.9}").ok();
+                        writeln!(out, "{value},{ut1}").ok();
                     }
                     Err(error) => {
                         writeln!(out, "{value},ERR:{error}").ok();

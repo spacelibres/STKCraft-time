@@ -25,6 +25,8 @@ the crate never downloads anything at runtime.
 from __future__ import annotations
 
 import argparse
+import math
+from datetime import date
 import os
 import ssl
 import sys
@@ -36,7 +38,7 @@ ENV_URL = "STKCRAFT_EOP_URL"
 
 # The `UT1 - UTC` field lives in columns 59-68 (1-based).
 UT1_SLICE = slice(58, 68)
-MJD_SLICE = slice(6, 15)
+MJD_SLICE = slice(7, 15)
 
 
 def _context(insecure: bool) -> ssl.SSLContext:
@@ -50,26 +52,33 @@ def _summarize(text: str) -> str:
     observed = 0
     first_mjd = None
     last_mjd = None
-    for line in text.splitlines():
-        if len(line) < 68:
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
             continue
+        if len(line) < 68 or line[6] != " ":
+            raise ValueError(f"invalid finals2000A row {number}")
         ut1 = line[UT1_SLICE].strip()
-        mjd = line[MJD_SLICE].strip()
-        if not ut1 or not mjd:
+        mjd_value = float(line[MJD_SLICE])
+        year = int(line[:2]) + (1900 if mjd_value < 51544 else 2000)
+        day = date(year, int(line[2:4]), int(line[4:6]))
+        if mjd_value != (day - date(1858, 11, 17)).days:
+            raise ValueError(f"calendar/MJD mismatch at row {number}")
+        flag = line[57]
+        if not ut1 and flag == " ":
             continue
-        try:
-            mjd_value = float(mjd)
-        except ValueError:
-            continue
+        if flag not in ("I", "P") or not math.isfinite(float(ut1)):
+            raise ValueError(f"invalid UT1 data at row {number}")
+        if last_mjd is not None and mjd_value <= last_mjd:
+            raise ValueError(f"non-increasing MJD at row {number}")
         rows += 1
-        if line[57:58] != "P":
+        if flag == "I":
             observed += 1
         if first_mjd is None:
             first_mjd = mjd_value
         last_mjd = mjd_value
 
     if rows == 0:
-        return "no usable rows were read"
+        raise ValueError("no usable rows were read")
 
     return (
         f"{rows} rows with UT1-UTC ({observed} observed, "
@@ -106,7 +115,11 @@ def main() -> int:
         print(f"download failed: {exc}", file=sys.stderr)
         return 1
 
-    text = payload.decode("utf-8", errors="replace")
+    try:
+        summary = _summarize(payload.decode("ascii"))
+    except ValueError as exc:
+        print(f"invalid EOP download: {exc}", file=sys.stderr)
+        return 1
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -115,7 +128,7 @@ def main() -> int:
     out.write_bytes(payload)
 
     print(f"wrote {out} ({len(payload)} bytes)")
-    print(_summarize(text))
+    print(summary)
     return 0
 
 

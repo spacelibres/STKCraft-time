@@ -12,7 +12,7 @@
 
 # `stkcraft-time` API guide
 
-This guide shows how to call the public API of `stkcraft-time` 0.2.7. It
+This guide shows how to call the public API of `stkcraft-time` 0.2.8. It
 is task-oriented: each section answers "which function do I call, and what
 data do I need to load first?" For item-level reference documentation,
 run:
@@ -59,13 +59,13 @@ replaces it.
 
 ```toml
 [dependencies]
-stkcraft-time = "0.2.7"
+stkcraft-time = "0.2.8"
 
 # no_std + alloc:
-# stkcraft-time = { version = "0.2.7", default-features = false }
+# stkcraft-time = { version = "0.2.8", default-features = false }
 
 # or pin the repository:
-# stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.7" }
+# stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.8" }
 ```
 
 The internal epoch representation is integer seconds plus nanoseconds;
@@ -86,12 +86,9 @@ operating-system kernel. Only a subset participates in time conversion:
 | Ground-station kernel set | Station kernels | Station locations | Not used for time conversion |
 | `SPK/MK` | MK (meta-kernel) | A manifest listing other kernels | Not loaded; it is only a file list |
 
-So the statement "each time system has its own kernel" is not quite right:
-UTC/TT/TDB/GPS share the **LSK**, and only the spacecraft-clock encoding
-needs a mission-specific **SCLK**. SPK/PCK/FK/IK contain geometry and
-trajectory data; a pure time conversion neither loads nor needs them.
-UT1 is the exception among time scales: it needs an independent **EOP**
-table because it measures the actual rotation of the Earth.
+UTC and NAIF ET use the selected **LSK**. A spacecraft clock also needs
+a mission-specific **SCLK**. UT1 requires independent **EOP** data.
+TT(TAI) and nominal GPS depend on fixed offsets from TAI.
 
 ### 2.1 Kernel date literals
 
@@ -288,8 +285,8 @@ day's `00:00:00`.
 | TAI → UTC | `convert::tai_to_utc` | LSK |
 | UTC → ET | `convert::utc_to_et` | LSK |
 | ET → UTC | `convert::et_to_utc` | LSK |
-| TAI → TT | `convert::tai_to_tt` | LSK |
-| TT → TAI | `convert::tt_to_tai` | LSK |
+| TAI → TT | `convert::tai_to_tt` | Fixed TT(TAI) |
+| TT → TAI | `convert::tt_to_tai` | Fixed TT(TAI) |
 | TAI → ET | `convert::tai_to_et` | LSK |
 | ET → TAI | `convert::et_to_tai` | LSK |
 | TAI → GPS | `convert::tai_to_gps` | — |
@@ -298,12 +295,17 @@ day's `00:00:00`.
 | UT1 → TAI | `convert::ut1_to_tai` | LSK + EOP |
 | UTC → UT1 | `convert::utc_to_ut1` | LSK + EOP |
 | UT1 → UTC | `convert::ut1_to_utc` | LSK + EOP |
-| TAI → TCG | `coord::tai_to_tcg` | LSK |
-| TCG → TAI | `coord::tcg_to_tai` | LSK |
-| TAI → TCB | `coord::tai_to_tcb` | LSK |
-| TCB → TAI | `coord::tcb_to_tai` | LSK |
-| TAI → ESA TDB | `tdb::tai_to_tdb` | LSK |
-| TAI → IAU TDB | `dtdb::tai_to_tdb_iau` | LSK |
+| TAI → TCG | `coord::tai_to_tcg` | Fixed TT(TAI) |
+| TCG → TAI | `coord::tcg_to_tai` | Fixed TT(TAI) |
+| TAI → TCB | `coord::tai_to_tcb` | Fixed TT(TAI) |
+| TCB → TAI | `coord::tcb_to_tai` | Fixed TT(TAI) |
+| TAI → compact TDB | `tdb::tai_to_tdb` | Fixed TT(TAI) |
+| TAI → IAU TDB | `dtdb::tai_to_tdb_iau` | Fixed TT(TAI) |
+
+The TT, TCG, TCB and compact and IAU TDB functions retain an LSK argument
+for API compatibility. TT(TAI) always uses 32.184 seconds. Custom DELTET
+constants apply to NAIF ET and native TDT clock conversions. See the
+[scientific audit](reference/SCIENTIFIC_INTEGRITY.md).
 
 The common core:
 
@@ -497,7 +499,9 @@ let observed = eop.observed_only()?;
 let (first_mjd, last_mjd) = observed.range();
 ```
 
-`EopTable::new(samples)` is available when you already have samples:
+`EopTable::new(samples)` accepts daily values at UTC midnight. This
+synthetic example isolates a one-second step. Its flags are test inputs
+and its numbers are unsuitable for an actual Earth-rotation calculation.
 
 ```rust
 use stkcraft_time::eop::{EopSample, EopTable};
@@ -509,8 +513,9 @@ let eop = EopTable::new(vec![
 ])?;
 ```
 
-`new` requires a non-empty table and rejects non-finite `mjd` or
-`ut1_minus_utc` values with `TimeError::EopParse`.
+`new` requires a non-empty table and rejects non-finite values, fractional
+MJDs and conflicts at a single MJD. File parsing checks calendar dates,
+MJD and flags. A damaged Bulletin B value cannot trigger a fallback.
 
 ### 7.2 Raw interpolation vs leap-aware UT1
 
@@ -800,7 +805,7 @@ The CLI binaries require the `std` feature:
 |---|---|
 | `wgc-compare` | Compare crate results with recorded WebGeocalc values. |
 | `ut1-check` | Check UT1 against an IERS EOP table. |
-| `tdb-compare` | Compare NAIF and ESA TDB models. |
+| `tdb-compare` | Compare NAIF ET and IAU TDB. |
 | `sclk-check` | Check SCLK conversions against CSPICE output. |
 | `stkcraft-mcp` | Optional stdio MCP server (`--features mcp`); see `docs/MCP.md`. |
 

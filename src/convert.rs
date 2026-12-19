@@ -11,7 +11,7 @@ use crate::math;
 const GPS_EPOCH_DELTA_AT: i64 = 19;
 
 /// TAI seconds past the internal origin at the GPS epoch.
-pub(crate) const GPS_EPOCH_TAI: i64 = (GPS_EPOCH_JDN - J2000_JDN) * 86_400 + GPS_EPOCH_DELTA_AT;
+const GPS_EPOCH_TAI: i64 = (GPS_EPOCH_JDN - J2000_JDN) * 86_400 + GPS_EPOCH_DELTA_AT;
 
 /// Converts a civil UTC representation to a continuous TAI epoch.
 pub fn utc_to_tai(
@@ -285,24 +285,51 @@ pub(crate) fn checked_et_to_tai(et: f64, lsk: &LeapSecondTable) -> Option<Epoch>
     Epoch::checked_from_tai_seconds(tai)
 }
 
-/// Converts a TAI epoch to TT seconds past J2000 TT.
-pub fn tai_to_tt(epoch: Epoch, lsk: &LeapSecondTable) -> f64 {
-    epoch.tai_seconds() + lsk.delta_t_a - 43_200.0
+// Seconds relative to a scale origin, with the subtraction performed
+// before conversion to binary64. Use a signed remainder near zero.
+pub(crate) fn relative_seconds(epoch: Epoch, sec: i64, nanos: i64) -> f64 {
+    let ns = (i128::from(epoch.sec()) - i128::from(sec)) * 1_000_000_000
+        + i128::from(epoch.nanos())
+        - i128::from(nanos);
+    (ns / 1_000_000_000) as f64 + (ns % 1_000_000_000) as f64 / 1e9
 }
 
-/// Converts TT seconds past J2000 TT to a TAI epoch.
-pub fn tt_to_tai(tt: f64, lsk: &LeapSecondTable) -> Epoch {
-    Epoch::from_tai_seconds(tt - lsk.delta_t_a + 43_200.0)
+fn from_relative_seconds(value: f64, sec: i64, nanos: i64) -> Option<Epoch> {
+    if !value.is_finite() {
+        return None;
+    }
+    let whole = math::floor(value);
+    let fraction_ns = math::round((value - whole) * 1e9) as i64;
+    let seconds = (whole as i128).checked_add(i128::from(sec))?;
+    Epoch::checked_from_parts(seconds.try_into().ok()?, nanos + fraction_ns)
+}
+
+// J2000 TT noon minus the exact 32.184 s TT(TAI) offset.
+const TT_ORIGIN: (i64, i64) = (43_167, 816_000_000);
+
+/// Converts TAI to TT(TAI) seconds past J2000 TT. The LSK argument is
+/// retained for compatibility. NAIF ET uses the selected kernel separately.
+pub fn tai_to_tt(epoch: Epoch, _lsk: &LeapSecondTable) -> f64 {
+    relative_seconds(epoch, TT_ORIGIN.0, TT_ORIGIN.1)
+}
+
+/// Converts TT(TAI) seconds past J2000 TT to TAI, independent of the LSK.
+pub fn tt_to_tai(tt: f64, _lsk: &LeapSecondTable) -> Epoch {
+    from_relative_seconds(tt, TT_ORIGIN.0, TT_ORIGIN.1).expect("invalid or out-of-range TT")
 }
 
 /// Converts a TAI epoch to GPS seconds past the GPS epoch.
 pub fn tai_to_gps(epoch: Epoch) -> f64 {
-    epoch.tai_seconds() - GPS_EPOCH_TAI as f64
+    relative_seconds(epoch, GPS_EPOCH_TAI, 0)
 }
 
 /// Converts GPS seconds past the GPS epoch to a TAI epoch.
 pub fn gps_to_tai(gps: f64) -> Epoch {
-    Epoch::from_tai_seconds(gps + GPS_EPOCH_TAI as f64)
+    checked_gps_to_tai(gps).expect("invalid or out-of-range GPS seconds")
+}
+
+pub(crate) fn checked_gps_to_tai(gps: f64) -> Option<Epoch> {
+    from_relative_seconds(gps, GPS_EPOCH_TAI, 0)
 }
 
 /// Converts a civil UTC representation directly to `ET`.
@@ -374,19 +401,11 @@ fn tai_at_utc_day_start(jdn: i64, lsk: &LeapSecondTable) -> Option<i64> {
         .checked_add(i64::from(delta_at))
 }
 
-/// Returns `UT1 - UTC` in seconds at `epoch`, using an IERS EOP table.
-///
-/// The EOP samples are converted to continuous `UT1 - TAI` using the
-/// leap-second table before interpolation. This keeps a leap-second step
-/// from being smeared when the table has missing days around the step.
-///
-/// Returns [`TimeError::Ut1OutOfRange`] when the epoch or the bracketing
-/// EOP samples lie outside the table.
-pub fn ut1_minus_utc(
+pub(crate) fn eop_bracket(
     epoch: Epoch,
     lsk: &LeapSecondTable,
     eop: &EopTable,
-) -> Result<f64, TimeError> {
+) -> Result<(crate::EopSample, crate::EopSample, i64), TimeError> {
     let jdn = utc_jdn(epoch, lsk).ok_or(TimeError::Ut1OutOfRange)?;
     let mjd_start = utc_mjd(jdn);
     let samples = eop.samples();
@@ -402,11 +421,29 @@ pub fn ut1_minus_utc(
 
     let before = samples[index - 1];
     let after = samples[index];
+    let jdn = mjd_to_jdn(before.mjd).ok_or(TimeError::Ut1OutOfRange)?;
+    let start = tai_at_utc_day_start(jdn, lsk).ok_or(TimeError::Ut1OutOfRange)?;
+    Ok((before, after, start))
+}
+
+/// Returns `UT1 - UTC` in seconds at `epoch`, using an IERS EOP table.
+///
+/// The EOP samples are converted to continuous `UT1 - TAI` using the
+/// leap-second table before interpolation. This keeps a leap-second step
+/// from being smeared when the table has missing days around the step.
+///
+/// Returns [`TimeError::Ut1OutOfRange`] when the epoch or the bracketing
+/// EOP samples lie outside the table.
+pub fn ut1_minus_utc(
+    epoch: Epoch,
+    lsk: &LeapSecondTable,
+    eop: &EopTable,
+) -> Result<f64, TimeError> {
+    let (before, after, before_tai) = eop_bracket(epoch, lsk, eop)?;
     let before_jdn = mjd_to_jdn(before.mjd).ok_or(TimeError::Ut1OutOfRange)?;
     let after_jdn = mjd_to_jdn(after.mjd).ok_or(TimeError::Ut1OutOfRange)?;
 
-    let before_tai = tai_at_utc_day_start(before_jdn, lsk).ok_or(TimeError::Ut1OutOfRange)? as f64;
-    let after_tai = tai_at_utc_day_start(after_jdn, lsk).ok_or(TimeError::Ut1OutOfRange)? as f64;
+    let after_tai = tai_at_utc_day_start(after_jdn, lsk).ok_or(TimeError::Ut1OutOfRange)?;
     let before_delta = lsk
         .delta_at_for_jdn(before_jdn)
         .ok_or(TimeError::Ut1OutOfRange)? as f64;
@@ -414,23 +451,25 @@ pub fn ut1_minus_utc(
         .delta_at_for_jdn(after_jdn)
         .ok_or(TimeError::Ut1OutOfRange)? as f64;
 
-    let before_ut1_tai = before.ut1_minus_utc - before_delta;
-    let after_ut1_tai = after.ut1_minus_utc - after_delta;
-    let span = after_tai - before_tai;
-    let tai = epoch.tai_seconds();
-
-    let ut1_tai = if span <= 0.0 {
-        before_ut1_tai
-    } else {
-        let fraction = (tai - before_tai) / span;
-        if !(0.0..=1.0).contains(&fraction) {
-            return Err(TimeError::Ut1OutOfRange);
-        }
-        before_ut1_tai + fraction * (after_ut1_tai - before_ut1_tai)
-    };
-
+    if epoch.sec() == before_tai && epoch.nanos() == 0 {
+        return Ok(before.ut1_minus_utc);
+    }
+    // Translate both UT1-TAI endpoints to the same query offset before
+    // interpolating. Subtracting the integer offsets first avoids losing
+    // low bits of DUT1 on days where both offsets are identical.
     let delta_at = delta_at_at_epoch(epoch, lsk).ok_or(TimeError::Ut1OutOfRange)? as f64;
-    let offset = ut1_tai + delta_at;
+    let left = before.ut1_minus_utc + (delta_at - before_delta);
+    let right = after.ut1_minus_utc + (delta_at - after_delta);
+    let span = (i128::from(after_tai) - i128::from(before_tai)) as f64;
+
+    if span <= 0.0 {
+        return Err(TimeError::Ut1OutOfRange);
+    }
+    let fraction = relative_seconds(epoch, before_tai, 0) / span;
+    if !(0.0..=1.0).contains(&fraction) {
+        return Err(TimeError::Ut1OutOfRange);
+    }
+    let offset = left + fraction * (right - left);
     if offset.is_finite() {
         Ok(offset)
     } else {
@@ -450,9 +489,8 @@ pub fn ut1_minus_utc(
 /// UT1 is an Earth-rotation scale; it is intentionally not folded into
 /// ET or TDB.
 pub fn tai_to_ut1(epoch: Epoch, lsk: &LeapSecondTable, eop: &EopTable) -> Result<f64, TimeError> {
-    let delta_at = delta_at_at_epoch(epoch, lsk).ok_or(TimeError::Ut1OutOfRange)? as f64;
-    let ut1_minus_tai = ut1_minus_utc(epoch, lsk, eop)? - delta_at;
-    Ok(epoch.tai_seconds() + ut1_minus_tai)
+    let delta_at = delta_at_at_epoch(epoch, lsk).ok_or(TimeError::Ut1OutOfRange)?;
+    Ok(relative_seconds(epoch, i64::from(delta_at), 0) + ut1_minus_utc(epoch, lsk, eop)?)
 }
 
 /// Converts UT1 seconds past `2000-01-01T00:00:00 UT1` to a TAI epoch.

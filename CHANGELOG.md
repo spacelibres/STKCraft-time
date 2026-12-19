@@ -4,6 +4,32 @@ All notable changes to `stkcraft-time` are documented here.
 
 The format follows Keep a Changelog. This crate uses semantic versioning.
 
+## [0.2.8] - 2026-12-19
+
+### Fixed
+
+- Apply the fixed TT(TAI) offset to TT, coordinate times and both scientific
+  TDB models. Custom DELTET constants still control SPICE geometry and TDT
+  spacecraft-clock correlations. Preserve nanoseconds near the GPS origin.
+- Reject invalid day fractions, conflicting daily Earth orientation samples,
+  damaged UT1 values, unrecognized prediction flags and mismatched dates.
+  Read the full Bulletin B field and keep exact midnight offsets intact.
+- Prevent invalid observation filters and conflicting time inputs from
+  producing plausible MCP results. Keep invalid downloads out of the EOP
+  cache and reject empty or non-finite UT1 validation runs.
+
+### Added
+
+- Report the UT1 interpolation interval and prediction use in MCP results.
+- Add a reproducible NASA CSPICE and ERFA replay and an evidence report
+  covering GNSS origins, terrestrial and barycentric time and Earth rotation.
+
+### Changed
+
+- Emit round-trip precision for UT1 comparisons. Include the last complete
+  interval in the Astropy comparison and distinguish interpolation accuracy
+  from measurement uncertainty in the documentation.
+
 ## [0.2.7] - 2026-12-19
 
 ### Added

@@ -6,8 +6,9 @@
 //! sets are independent.
 //!
 //! This module stores the `UT1 - UTC` column of the IERS
-//! `finals2000A.all` product and interpolates it linearly in time, which
-//! is the method recommended by IERS for a daily series.
+//! `finals2000A.all` product. Linear interpolation between daily samples
+//! is a library model. It does not restore subdaily tidal variations.
+//! See the [USNO column definitions](https://maia.usno.navy.mil/ser7/readme.finals2000A).
 //!
 //! # Column layout
 //!
@@ -22,11 +23,11 @@
 //! | Year  | 1-2   | two digits, `" 0"` means 2000 |
 //! | Month | 3-4   | |
 //! | Day   | 5-6   | |
-//! | MJD   | 7-15  | |
+//! | MJD   | 8-15  | |
 //! | Flag  | 58    | `I` observed, `P` predicted |
 //! | `UT1 - UTC` | 59-68 | seconds |
 //!
-//! Rows whose `UT1 - UTC` column is blank are skipped. The formatter
+//! Unflagged rows with blank `UT1 - UTC` are skipped. The formatter
 //! appends placeholder rows for future dates; they carry no measurement.
 //!
 //! # Leap seconds and interpolation
@@ -54,6 +55,28 @@ use alloc::vec::Vec;
 
 use crate::error::TimeError;
 use crate::math;
+
+fn parse_date_part(field: &str) -> Result<i32, TimeError> {
+    field
+        .trim()
+        .parse::<u8>()
+        .map(i32::from)
+        .map_err(|_| TimeError::EopParse)
+}
+
+fn parse_field(field: &str) -> Result<Option<f64>, TimeError> {
+    let text = field.trim();
+    if text.is_empty() {
+        return Ok(None);
+    }
+    if !text
+        .bytes()
+        .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'+' | b'-'))
+    {
+        return Err(TimeError::EopParse);
+    }
+    text.parse().map(Some).map_err(|_| TimeError::EopParse)
+}
 
 /// One IERS EOP sample.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -89,7 +112,8 @@ pub struct EopTable {
 
 impl EopTable {
     /// Builds a table from samples. The samples are sorted by MJD and
-    /// duplicates are removed.
+    /// identical duplicates are removed. Conflicting samples at one date
+    /// and non-midnight MJDs are rejected. No time is rounded to a day.
     pub fn new(mut samples: Vec<EopSample>) -> Result<Self, TimeError> {
         if samples.is_empty() {
             return Err(TimeError::EopMissing);
@@ -97,15 +121,19 @@ impl EopTable {
 
         // NaN and infinity cannot be ordered, and a non-finite `UT1 - UTC`
         // would silently poison every interpolation that uses it.
-        if samples
-            .iter()
-            .any(|sample| !sample.mjd.is_finite() || !sample.ut1_minus_utc.is_finite())
-        {
+        if samples.iter().any(|sample| {
+            !sample.mjd.is_finite()
+                || math::floor(sample.mjd) != sample.mjd
+                || !sample.ut1_minus_utc.is_finite()
+        }) {
             return Err(TimeError::EopParse);
         }
 
         samples.sort_by(|a, b| a.mjd.total_cmp(&b.mjd));
-        samples.dedup_by(|a, b| math::abs(a.mjd - b.mjd) < 1e-9);
+        samples.dedup();
+        if samples.windows(2).any(|pair| pair[0].mjd == pair[1].mjd) {
+            return Err(TimeError::EopParse);
+        }
 
         Ok(Self { samples })
     }
@@ -123,63 +151,48 @@ impl EopTable {
     ///
     /// This product carries two `UT1 - UTC` series: Bulletin A at columns
     /// 59-68 (rapid service and predictions) and Bulletin B at columns
-    /// 156-165 (final solution). They differ by up to several milliseconds
+    /// 155-165 (final solution). They differ by up to several milliseconds
     /// for old data. `EopSeries::FinalPreferred` reproduces the combined
     /// choice made by astropy's IERS tables.
     pub fn from_finals2000a_series(text: &str, series: EopSeries) -> Result<Self, TimeError> {
         let mut samples = Vec::new();
 
-        for line in text.lines() {
-            // Bulletin A needs columns 59-68; Bulletin B wants more.
-            if line.len() < 68 {
-                continue;
+        for line in text.lines().filter(|line| !line.trim().is_empty()) {
+            if !line.is_ascii() || line.len() < 68 || &line[6..7] != " " {
+                return Err(TimeError::EopParse);
+            }
+            let mjd = parse_field(&line[7..15])?.ok_or(TimeError::EopParse)?;
+            let year = parse_date_part(&line[..2])? + if mjd < 51_544.0 { 1900 } else { 2000 };
+            let month = parse_date_part(&line[2..4])? as u8;
+            let day = parse_date_part(&line[4..6])? as u8;
+            let jdn =
+                crate::calendar::calendar_to_jdn(year, month, day, crate::Calendar::Gregorian)
+                    .map_err(|_| TimeError::EopParse)?;
+            if mjd != (jdn - 2_400_001) as f64 {
+                return Err(TimeError::EopParse);
             }
 
-            let mjd_field = match line.get(6..15) {
-                Some(field) => field.trim(),
-                None => continue,
+            // Missing Bulletin B is normal. A damaged final value must not
+            // silently select a different series in FinalPreferred mode.
+            let final_value = if series == EopSeries::BulletinA {
+                None
+            } else if let Some(field) = line.get(154..165) {
+                parse_field(field)?
+            } else if line.get(154..).is_some_and(|s| !s.trim().is_empty()) {
+                return Err(TimeError::EopParse);
+            } else {
+                None
             };
-            if mjd_field.is_empty() {
-                continue;
-            }
-
-            let bulletin_a = line
-                .get(58..68)
-                .and_then(|field| field.trim().parse::<f64>().ok());
-            let bulletin_b = line.get(155..165).and_then(|field| {
-                let text = field.trim();
-                if text.is_empty() {
-                    None
-                } else {
-                    text.parse::<f64>().ok()
-                }
-            });
-
-            let a_observed = line.get(57..58).map(|flag| flag != "P").unwrap_or(true);
-
-            let (ut1_minus_utc, observed) = match series {
-                EopSeries::BulletinA => match bulletin_a {
-                    Some(value) => (value, a_observed),
-                    None => continue,
-                },
-                EopSeries::BulletinB => match bulletin_b {
-                    Some(value) => (value, true),
-                    None => continue,
-                },
-                EopSeries::FinalPreferred => match bulletin_b {
-                    Some(value) => (value, true),
-                    None => match bulletin_a {
-                        Some(value) => (value, a_observed),
-                        None => continue,
-                    },
+            let (ut1_minus_utc, observed) = match final_value {
+                Some(value) => (value, true),
+                None if series == EopSeries::BulletinB => continue,
+                None => match (&line[57..58], parse_field(&line[58..68])?) {
+                    ("I", Some(value)) => (value, true),
+                    ("P", Some(value)) => (value, false),
+                    (" ", None) => continue,
+                    _ => return Err(TimeError::EopParse),
                 },
             };
-
-            let mjd = match mjd_field.parse::<f64>() {
-                Ok(value) => value,
-                Err(_) => continue,
-            };
-
             samples.push(EopSample {
                 mjd,
                 ut1_minus_utc,
@@ -221,7 +234,7 @@ impl EopTable {
         let first = self.samples.first().ok_or(TimeError::EopMissing)?;
         let last = self.samples.last().ok_or(TimeError::EopMissing)?;
 
-        if mjd < first.mjd - 1e-9 || mjd > last.mjd + 1e-9 {
+        if mjd < first.mjd || mjd > last.mjd {
             return Err(TimeError::Ut1OutOfRange);
         }
 
@@ -237,7 +250,7 @@ impl EopTable {
         let after = self.samples[index];
         let span = after.mjd - before.mjd;
 
-        if span <= 0.0 {
+        if mjd == before.mjd {
             return Ok(before.ut1_minus_utc);
         }
 

@@ -43,13 +43,13 @@ NPARSD operation order; see [ATTRIBUTION.md](ATTRIBUTION.md) for provenance.
 - **Reference:** `cargo doc --open`
 
 **Install:** `cargo add stkcraft-time`, or add
-`stkcraft-time = "0.2.7"` to `[dependencies]`. With `no_std`, use `default-features = false`.
+`stkcraft-time = "0.2.8"` to `[dependencies]`. With `no_std`, use `default-features = false`.
 
 ## Project status
 
-- Latest release: **v0.2.7** on GitHub Releases, including release-mode
+- Latest release: **v0.2.8** on GitHub Releases, including release-mode
   binaries for Linux, macOS (x86_64 and arm64) and Windows.
-- Published on crates.io as **`stkcraft-time` 0.2.7**, with API docs on
+- Published on crates.io as **`stkcraft-time` 0.2.8**, with API docs on
   [docs.rs](https://docs.rs/stkcraft-time).
 - Minimum supported Rust version: **1.75**.
 - The library is `no_std` compatible with `alloc`; the optional MCP server
@@ -63,13 +63,13 @@ cargo add stkcraft-time
 
 ```toml
 [dependencies]
-stkcraft-time = "0.2.7"
+stkcraft-time = "0.2.8"
 ```
 
 `no_std` plus `alloc`:
 
 ```toml
-stkcraft-time = { version = "0.2.7", default-features = false }
+stkcraft-time = { version = "0.2.8", default-features = false }
 ```
 
 The MCP server and the validation binaries are optional:
@@ -81,7 +81,7 @@ cargo install stkcraft-time --features mcp --bin stkcraft-mcp
 To track the repository instead of a crates.io release, pin a tag:
 
 ```toml
-stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.7" }
+stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.8" }
 ```
 
 ## Releases
@@ -174,11 +174,11 @@ in time conversion:
 | Ground-station kernel set | Station kernels | Station locations | Not used for time conversion |
 | `SPK/MK` | MK (meta-kernel) | A list of files to load | Not loaded; it is only a manifest |
 
-UTC/TT/TDB/GPS conversions share the **LSK**; only the spacecraft-clock
-encoding needs a mission-specific **SCLK**. UT1 is the exception: it needs
-an independent **EOP** table because it measures the actual rotation of
-the Earth. SPK/PCK/FK/IK contain geometry and trajectory data and are not
-needed by a pure time conversion.
+UTC and NAIF ET use the selected **LSK**. TT(TAI) and nominal GPS have
+fixed offsets from TAI. Spacecraft clocks require a mission **SCLK** and
+UT1 requires independent **EOP** data. See the
+[scientific audit](docs/reference/SCIENTIFIC_INTEGRITY.md) for the source
+documents, measured residuals and coverage limits.
 
 ```rust
 use stkcraft_time::convert::{tai_to_et, utc_to_tai};
@@ -557,10 +557,10 @@ quantity. This parser uses the documented columns:
 | Field | Columns (1-based) |
 |-------|-------------------|
 | Year / Month / Day | 1-2 / 3-4 / 5-6 |
-| MJD | 7-15 |
+| MJD | 8-15 |
 | `I`/`P` flag (Bulletin A) | 58 |
 | `UT1 - UTC` Bulletin A (s) | 59-68 |
-| `UT1 - UTC` Bulletin B (s) | 156-165 |
+| `UT1 - UTC` Bulletin B (s) | 155-165 |
 
 Rows with a blank `UT1 - UTC` column (future placeholders) are skipped.
 Predicted rows (`P`) are retained and flagged; use
@@ -571,7 +571,7 @@ makes the supported interval explicit.
 
 `finals2000A.all` carries two `UT1 - UTC` series. Bulletin A is the
 rapid-service and predicted series (columns 59-68); Bulletin B is the
-final solution (columns 156-165). They can differ by several milliseconds
+final solution (columns 155-165). They can differ by several milliseconds
 for old data. Choose with `EopSeries`:
 
 - `EopTable::from_finals2000a` / `from_finals2000a_series(text, EopSeries::BulletinA)`
@@ -581,9 +581,9 @@ for old data. Choose with `EopSeries`:
   Bulletin A. This matches the combined `UT1_UTC` column used by
   astropy's IERS tables.
 
-Compatibility with astropy's IERS implementation was measured over 1,744
-samples spanning the file: ordinary days agree to `1.1e-16 s` and leap
-days to `0 s`. Reproduce with `python tools/validate_ut1_astropy.py`.
+A malformed final value is an error. Only an absent final value allows
+fallback to Bulletin A. The parser checks the calendar against MJD and
+requires a valid I or P flag for every selected Bulletin A value.
 
 ### Leap seconds are removed before interpolating
 
@@ -610,19 +610,13 @@ WGC2, and no such comparison is claimed.
 UT1 is validated instead against the real IERS file and against an
 independent implementation:
 
-- **Data fidelity** (`tools/validate_ut1.py`): on all **20,037** usable
-  days, the value at `00:00:00 UTC` reproduces the table entry exactly
-  (max `|crate - table|` = `0 s`).
-- **Leap physics**: on all **25** leap-boundary days, the leap-aware value
-  at `12:00` stays within **1.7 ms** of the day-start value (the LOD
-  drift), while naive interpolation is at least **0.498 s** wrong.
-- **Independent implementation** (`tools/validate_ut1_astropy.py`): the
-  `FinalPreferred` series agrees with astropy's combined IERS column over
-  1,744 samples to `1.1e-16 s` on ordinary days and `0 s` on leap days.
+The [dated IERS comparison](docs/reference/SCIENTIFIC_INTEGRITY.md)
+covers 20,079 midnight samples, 25 positive leap boundaries and 40,158
+Astropy comparisons. Counts depend on the file snapshot.
 
 ```bash
-python tools/validate_ut1.py            # downloads the EOP file if absent
-python tools/validate_ut1_astropy.py    # vs astropy's IERS implementation
+python tools/validate_ut1.py --max-zero-diff 0
+python tools/validate_ut1_astropy.py --step 1
 ```
 
 ### Scope note
@@ -654,10 +648,10 @@ rejects both with `No enum constant ...TimeStandard.TCG/TCB`. They are
 validated against ERFA/SOFA through astropy. Measured over **950 TAI
 epochs from 1972 to 2050**:
 
-- TT agrees with ERFA exactly (0 s).
-- TCG agrees to `2.384e-7 s`, which is the `f64` spacing of a value near
-  `1.6e9` seconds at 2050, not a model error.
-- TCB agrees to `2.384e-7 s`, the same `f64` limit.
+- The stored TT samples match the computed binary64 seconds.
+- TCG and TCB each have a maximum absolute difference of about
+  `2.3842e-7 s` on this grid, comparable to the binary64 spacing near
+  2050. This comparison does not establish the physical error.
 
 TCB uses the IAU TDB model from the `dtdb` module, not the NAIF `ET`
 approximation. That model is the 787-term Fairhead & Bretagnon series:
@@ -751,7 +745,7 @@ python tools/wgc2_compare.py        # live WGC2 (CSPICE front-end) check
 The library is `no_std` compatible with `alloc`:
 
 ```toml
-stkcraft-time = { version = "0.2.7", default-features = false }
+stkcraft-time = { version = "0.2.8", default-features = false }
 ```
 
 In `no_std` builds, `libm` supplies `sin`, `cos`, `floor` and `round`;

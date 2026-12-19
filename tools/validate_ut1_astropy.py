@@ -40,6 +40,9 @@ def main() -> int:
     parser.add_argument("--tolerance-normal", type=float, default=1e-6)
     parser.add_argument("--tolerance-leap", type=float, default=1e-4)
     args = parser.parse_args()
+    if args.step <= 0 or not all(math.isfinite(v) and v >= 0 for v in
+                                 (args.tolerance_normal, args.tolerance_leap)):
+        parser.error("use a positive step and finite non-negative tolerances")
 
     repo_root = Path(__file__).resolve().parent.parent
     eop_path = (repo_root / args.eop).resolve()
@@ -49,7 +52,7 @@ def main() -> int:
     combined = np.asarray(table["UT1_UTC"].value)
 
     first = int(math.ceil(mjd[0]))
-    last = int(math.floor(mjd[-1])) - 1
+    last = int(math.floor(mjd[-1]))
 
     # Integer MJD -> combined UT1-UTC, for leap-boundary detection.
     lut = {int(round(value)): combined[i] for i, value in enumerate(mjd)}
@@ -64,6 +67,8 @@ def main() -> int:
         return big_forward or big_before
 
     grid = list(range(first, last, args.step))
+    if not grid:
+        raise ValueError("no supported interpolation intervals")
     samples = [(day, 0.0) for day in grid] + [(day, 0.5) for day in grid]
 
     iso = []
@@ -111,6 +116,8 @@ def main() -> int:
     worst_label = ""
     for utc, reference, leap in zip(iso, references, leap_flags):
         actual = ours[utc]
+        if not math.isfinite(actual) or not math.isfinite(reference):
+            raise ValueError(f"non-finite comparison at {utc}")
         difference = abs(actual - reference)
         if leap:
             worst_leap = max(worst_leap, difference)

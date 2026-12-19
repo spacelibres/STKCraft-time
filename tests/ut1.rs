@@ -376,10 +376,18 @@ fn observed_only_filters_predictions() {
 fn sample_line(mjd: &str, bulletin_a: &str, bulletin_b: &str) -> String {
     let mut chars = vec![' '; 187];
     let fields = [
-        (6usize, mjd),
+        (
+            0usize,
+            if mjd == "60000.00" {
+                "23 225"
+            } else {
+                "74 4 7"
+            },
+        ),
+        (7, mjd),
         (57, "I"),
         (58, bulletin_a),
-        (156, bulletin_b),
+        (154, bulletin_b),
     ];
     for (start, text) in fields {
         for (offset, ch) in text.chars().enumerate() {

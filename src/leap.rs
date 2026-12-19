@@ -198,6 +198,9 @@ impl LeapSecondTable {
     ///
     /// `day_fraction` is the fraction of the UTC day in `0.0..1.0`.
     pub fn delta_at_f64(&self, jdn: i64, day_fraction: f64) -> Option<f64> {
+        if !(0.0..1.0).contains(&day_fraction) {
+            return None;
+        }
         if jdn >= JDN_1972 {
             self.delta_at_for_jdn(jdn).map(|value| value as f64)
         } else if self.source == LeapSecondSource::Sofa && jdn >= JDN_1960 {

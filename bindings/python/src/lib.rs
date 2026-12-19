@@ -719,7 +719,7 @@ fn legacy_to(e: &NativeEpoch, l: &NativeLsk, scale: &str) -> PyResult<f64> {
         _ => return Err(err("InvalidScale")),
     })
 }
-// VALIDATION ONLY, tied to the exact =0.2.7 std core dependency. These
+// VALIDATION ONLY, tied to the exact =0.2.8 std core dependency. These
 // discarded f64 intermediates mirror convert/tdb/dtdb/coord inverse order to
 // check the argument before their infallible Epoch constructor. Every returned
 // scientific result still comes from the original public core function below.
@@ -742,31 +742,36 @@ fn preflight_tdb_tt(tdb: f64, iau: bool) -> f64 {
     tt
 }
 fn preflight_legacy_inverse(x: f64, l: &LeapSecondTable, scale: &str) -> PyResult<()> {
+    // Keep the legacy adapter's rejection of unrepresentable LSK offsets.
+    // The accepted offset cannot change the TT(TAI) origin.
+    if !matches!(scale, "et" | "gps") {
+        Epoch::checked_from_tai_seconds(l.delta_t_a).ok_or_else(overflow)?;
+    }
     let tai = match scale {
         "et" => {
             let mean_anomaly = l.m0 + l.m1 * x;
             let eccentric_anomaly = mean_anomaly + l.eb * mean_anomaly.sin();
             x - l.delta_t_a + 43200.0 - l.k * eccentric_anomaly.sin()
         }
-        "tt" => x - l.delta_t_a + 43200.0,
+        "tt" => x - 32.184 + 43200.0,
         "gps" => {
             let origin = (c::calendar::GPS_EPOCH_JDN - c::calendar::J2000_JDN) * 86400 + 19;
             x + origin as f64
         }
-        "tdb" => preflight_tdb_tt(x, false) - l.delta_t_a + 43200.0,
-        "tdb_iau" => preflight_tdb_tt(x, true) - l.delta_t_a + 43200.0,
+        "tdb" => preflight_tdb_tt(x, false) - 32.184 + 43200.0,
+        "tdb_iau" => preflight_tdb_tt(x, true) - 32.184 + 43200.0,
         "tcg" => {
             let rate = c::coord::L_G / (1.0 - c::coord::L_G);
             let offset = (2451545.0 - 2443144.5003725) * rate * 86400.0;
             let tt = (x - offset) / (1.0 + rate);
-            tt - l.delta_t_a + 43200.0
+            tt - 32.184 + 43200.0
         }
         "tcb" => {
             let rate = c::coord::L_B / (1.0 - c::coord::L_B);
             let offset =
                 (2451545.0 - 2443144.5003725) * rate * 86400.0 - c::coord::TDB0 * (1.0 + rate);
             let tdb = (x - offset) / (1.0 + rate);
-            preflight_tdb_tt(tdb, true) - l.delta_t_a + 43200.0
+            preflight_tdb_tt(tdb, true) - 32.184 + 43200.0
         }
         _ => return Err(err("InvalidScale")),
     };

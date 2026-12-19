@@ -323,7 +323,7 @@ impl ScientificContext {
     /// TT(TAI) seconds past J2000 TT, independent of LSK DELTET constants.
     pub fn tt_seconds(self, epoch: Epoch) -> Result<f64, ContractError> {
         let tt = Self::tt_epoch(epoch)?;
-        Ok((tt.sec() as i128 - 43_200) as f64 + tt.nanos() as f64 * 1e-9)
+        Ok(convert::relative_seconds(tt, 43_200, 0))
     }
 
     fn tt_epoch(epoch: Epoch) -> Result<Epoch, ContractError> {

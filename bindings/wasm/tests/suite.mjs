@@ -3,7 +3,7 @@ export async function run(m,load){
  let count=0;const eq=(a,b,msg='')=>{count++;if(a!==b)throw Error(`${msg}: ${a} !== ${b}`)};
  const throws=(f,code)=>{count++;try{f()}catch(e){if(e instanceof WebAssembly.RuntimeError||typeof e.code!=='string')throw e;if(code&&e.code!==code)throw e;return}throw Error(`Expected error ${code}`)};
  const bits=x=>{const a=new DataView(new ArrayBuffer(8));a.setFloat64(0,x);return a.getBigUint64(0).toString(16).padStart(16,'0')};
- eq(m.version(),'0.2.7');
+ eq(m.version(),'0.2.8');
  for(const v of [-(1n<<63n),(1n<<63n)-1n,9007199254740993n]){const e=new Epoch(v);eq(e.seconds,v);eq(Epoch.fromJSON(JSON.parse(JSON.stringify(e))).seconds,v);e.free();throws(()=>e.seconds,'Disposed');}
  throws(()=>new Epoch(1n<<63n),'Overflow');throws(()=>new Epoch(-(1n<<63n)-1n),'Overflow');throws(()=>new Epoch(1),'Type');throws(()=>new Epoch(0n,1n<<64n),'Overflow');
  const e=new Epoch(0n,-1n);eq(e.seconds,-1n);eq(e.nanoseconds,999999999);eq(e.add(new Duration(1n)).seconds,0n);
@@ -34,6 +34,17 @@ export async function run(m,load){
  const raw=await import('../pkg/stkcraft_time.js');throws(()=>new raw.RawEpoch(1n<<64n,0n),'Overflow');throws(()=>new raw.RawEpoch(0n,NaN),'Type');throws(()=>new raw.RawDuration(1n<<128n),'Overflow');const rc=new raw.RawContext();throws(()=>rc.utc_to_epoch([2000,257,1,0,0,0],'Gregorian'),'Range');throws(()=>rc.utc_to_epoch([2000,NaN,1,0,0,0],'Gregorian'),'NonFinite');throws(()=>c.epochToUtc(new Epoch((1n<<63n)-1n)),'EpochOutOfRange');throws(()=>c.etToUtcBatch([1e18]),'EpochOutOfRange');throws(()=>models.dtdbMinusTt(1e300),'NonFinite');
  const modern=new UtcDateTime(2024,1,1,0,0,0.123456789);const legacy=m.compatibility.utcToEt(modern,c);eq(legacy,m.compatibility.taiToEt(c.utcToEpoch(modern),c));eq(m.compatibility.etToTai(legacy,c).seconds,m.compatibility.etToTai(m.compatibility.toScale(c.utcToEpoch(modern),'ET',c),c).seconds);
  eq(ep.toUt1Batch([sample],c)[0],ut1);eq(c.utcToUt1(new UtcDateTime(2017,1,1,12),ep),ut1);
+ const altered=TimeContext.fromEntries([[2451545n,32]],[33,.001657,.01671,6.239996,1.99096871e-7]);
+ const ttZero=new Epoch(43167n,816000000n);
+ for(const scale of ['TT','TCG','TCB.IAU','TDB.IAU','TDB.Compact']){
+   const value=c.toScale(ttZero,scale);
+   eq(altered.toScale(ttZero,scale),value,scale);
+   eq(altered.fromScale(value,scale).difference(c.fromScale(value,scale)).totalNanoseconds,0n,scale);
+ }
+ eq(altered.toScale(ttZero,'TT'),0);
+ eq(c.toScale(new Epoch(-630719981n,1n),'GPS'),1e-9);
+ eq(c.fromScale(1e-9,'GPS').nanoseconds,1);
+ throws(()=>m.EopTable.fromSamples([{mjd:51544.5,ut1MinusUtc:0,observed:true}]),'EopParse');
  const pathological=TimeContext.fromEntries([[2451545n,32]],[Number.MAX_VALUE,.001657,.01671,6.239996,1.99096871e-7]);throws(()=>pathological.fromScale(0,'TT'),'EpochOutOfRange');const pathologicalRate=TimeContext.fromEntries([[2451545n,32]],[32.184,.001657,.01671,6.239996,Number.MAX_VALUE]);throws(()=>m.compatibility.taiToEt(new Epoch(1n),pathologicalRate),'NonFinite');throws(()=>ep.fromUt1(Number.MAX_VALUE,c),'Ut1OutOfRange');
  const extremeClock=new SclkKernel('KPL/SCLK\n\\begindata\nSCLK01_N_FIELDS_1=(1)\nSCLK01_MODULI_1=(1000)\nSCLK01_COEFFICIENTS_1=(0 1e300 1)\n\\begintext',-1);throws(()=>extremeClock.ticksToEpoch(0,c),'EpochOutOfRange');throws(()=>extremeClock.parallelSeconds(Number.MAX_VALUE),'NonFinite');throws(()=>c.format(new UtcDateTime(2147483647,12,31,23,59,59.9999),{precision:0}),'EpochOutOfRange');
  for(let ms=0;ms<60000;ms++){const date=new Date(Date.UTC(2024,0,1,0,0,0,ms));eq(UtcDateTime.fromDate(date).toDate().getTime(),date.getTime());}

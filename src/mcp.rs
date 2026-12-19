@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 
 use crate::calendar::{checked_jdn_to_calendar, Calendar};
 use crate::convert::{
-    et_to_utc, tai_to_gps, tai_to_tt, tai_to_utc, ut1_to_utc, utc_to_et, utc_to_tai, utc_to_ut1,
+    et_to_utc, tai_to_gps, tai_to_tt, tai_to_ut1, tai_to_utc, ut1_to_tai, utc_to_et, utc_to_tai,
 };
 use crate::eop::{EopSeries, EopTable};
 use crate::epoch::{Epoch, UtcDateTime};
@@ -650,7 +650,7 @@ fn call_tool(
         }
         "gps_to_tai" => {
             let gps = as_f64(args, "gps_seconds")?;
-            let tai = Epoch::checked_from_tai_seconds(gps + crate::convert::GPS_EPOCH_TAI as f64)
+            let tai = crate::convert::checked_gps_to_tai(gps)
                 .ok_or("GPS seconds outside the epoch range")?;
             Ok(json!({
                 "gps_seconds": gps,
@@ -714,9 +714,11 @@ fn call_tool(
             let eop = load_eop(args)?;
             let utc = utc_arg(args)?;
             let calendar = calendar_arg(args)?;
-            let ut1 = utc_to_ut1(&utc, calendar, &lsk, &eop).map_err(|error| error.to_string())?;
+            let tai = utc_to_tai(&utc, calendar, &lsk).map_err(|e| e.to_string())?;
+            let ut1 = tai_to_ut1(tai, &lsk, &eop).map_err(|error| error.to_string())?;
             Ok(json!({
                 "utc": utc_json(&utc, &lsk, calendar),
+                "eop": eop_evidence(tai, &lsk, &eop)?,
                 "ut1_seconds": ut1
             }))
         }
@@ -725,8 +727,10 @@ fn call_tool(
             let eop = load_eop(args)?;
             let ut1 = as_f64(args, "ut1_seconds")?;
             let calendar = calendar_arg(args)?;
-            let utc = ut1_to_utc(ut1, calendar, &lsk, &eop).map_err(|error| error.to_string())?;
+            let tai = ut1_to_tai(ut1, &lsk, &eop).map_err(|error| error.to_string())?;
+            let utc = tai_to_utc(tai, calendar, &lsk).map_err(|e| e.to_string())?;
             Ok(json!({
+                "eop": eop_evidence(tai, &lsk, &eop)?,
                 "ut1_seconds": ut1,
                 "utc": utc_json(&utc, &lsk, calendar)
             }))
@@ -805,7 +809,10 @@ fn call_tool(
             let options = FormatOptions::new(precision)
                 .with_calendar(calendar)
                 .with_leap_seconds(&lsk);
-            let kind = opt_str(args, "kind")
+            let kind = args
+                .get("kind")
+                .map(|_| as_str(args, "kind"))
+                .transpose()?
                 .unwrap_or("iso8601")
                 .to_ascii_lowercase();
             let text = match kind.as_str() {
@@ -890,10 +897,8 @@ fn precision_arg(args: &Value) -> Result<usize, String> {
 }
 
 fn epoch_arg(args: &Value) -> Result<Epoch, String> {
-    if let Some(value) = args.get("tai_seconds") {
-        let seconds = value
-            .as_f64()
-            .ok_or_else(|| "`tai_seconds` must be a number".to_string())?;
+    if args.get("sec").is_none() && args.get("nanos").is_none() {
+        let seconds = as_f64(args, "tai_seconds")?;
         return Epoch::checked_from_tai_seconds(seconds)
             .ok_or_else(|| "`tai_seconds` is non-finite or out of range".to_string());
     }
@@ -906,8 +911,13 @@ fn epoch_arg(args: &Value) -> Result<Epoch, String> {
         None => 0,
     };
 
-    Epoch::checked_from_parts(sec, nanos)
-        .ok_or_else(|| "`sec`/`nanos` are out of range".to_string())
+    let epoch = Epoch::checked_from_parts(sec, nanos)
+        .ok_or_else(|| "`sec`/`nanos` are out of range".to_string())?;
+    // A returned epoch_json contains both forms. Prefer the exact parts.
+    if args.get("tai_seconds").is_some() && as_f64(args, "tai_seconds")? != epoch.tai_seconds() {
+        return Err("tai_seconds conflicts with sec/nanos".into());
+    }
+    Ok(epoch)
 }
 
 fn fields_if_integral(sclk: &SclkKernel, ticks: f64) -> Option<Vec<i64>> {
@@ -922,7 +932,10 @@ fn fields_if_integral(sclk: &SclkKernel, ticks: f64) -> Option<Vec<i64>> {
 }
 
 fn calendar_arg(args: &Value) -> Result<Calendar, String> {
-    match opt_str(args, "calendar")
+    match args
+        .get("calendar")
+        .map(|_| as_str(args, "calendar"))
+        .transpose()?
         .unwrap_or("gregorian")
         .to_ascii_lowercase()
         .as_str()
@@ -946,8 +959,8 @@ fn utc_arg(args: &Value) -> Result<UtcDateTime, String> {
 }
 
 fn date_jdn(args: &Value) -> Result<i64, String> {
-    if let Some(jdn) = args.get("jdn").and_then(Value::as_i64) {
-        return Ok(jdn);
+    if args.get("jdn").is_some() {
+        return as_i64(args, "jdn");
     }
 
     crate::calendar::calendar_to_jdn(
@@ -1008,12 +1021,25 @@ fn load_lsk(args: &Value) -> Result<LeapSecondTable, String> {
     }
 }
 
+fn eop_evidence(tai: Epoch, lsk: &LeapSecondTable, eop: &EopTable) -> Result<Value, String> {
+    let (a, b, start) = crate::convert::eop_bracket(tai, lsk, eop).map_err(|e| e.to_string())?;
+    let interpolated = tai.sec() != start || tai.nanos() != 0;
+    Ok(json!({
+        "start_mjd":a.mjd, "end_mjd":b.mjd,
+        "interpolated":interpolated,
+        "uses_prediction": !a.observed || (interpolated && !b.observed)
+    }))
+}
+
 fn load_eop(args: &Value) -> Result<EopTable, String> {
     let path = as_str(args, "eop_path")?;
     let text =
         fs::read_to_string(path).map_err(|error| format!("cannot read EOP `{path}`: {error}"))?;
 
-    let series = match opt_str(args, "eop_series")
+    let series = match args
+        .get("eop_series")
+        .map(|_| as_str(args, "eop_series"))
+        .transpose()?
         .unwrap_or("a")
         .to_ascii_lowercase()
         .as_str()
@@ -1029,7 +1055,8 @@ fn load_eop(args: &Value) -> Result<EopTable, String> {
 
     if args
         .get("observed_only")
-        .and_then(Value::as_bool)
+        .map(|value| value.as_bool().ok_or("observed_only must be a boolean"))
+        .transpose()?
         .unwrap_or(false)
     {
         table
@@ -1060,8 +1087,11 @@ fn sclk_ticks(
     sclk: &SclkKernel,
     context: &mut SclkStringContext,
 ) -> Result<f64, String> {
-    if let Some(ticks) = args.get("ticks").and_then(Value::as_f64) {
-        return Ok(ticks);
+    if args.get("ticks").is_some() {
+        if args.get("clock_string").is_some() {
+            return Err("choose ticks or clock_string".into());
+        }
+        return as_f64(args, "ticks");
     }
 
     if let Some(text) = opt_str(args, "clock_string") {

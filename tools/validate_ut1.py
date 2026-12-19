@@ -28,6 +28,7 @@ environment variable; ``--url`` wins over the environment.
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import ssl
 import subprocess
@@ -64,7 +65,7 @@ def parse_rows(text: str) -> list[dict]:
         if len(line) < 68:
             continue
         ut1_field = line[58:68].strip()
-        mjd_field = line[6:15].strip()
+        mjd_field = line[7:15].strip()
         if not ut1_field or not mjd_field:
             continue
         rows.append(
@@ -131,6 +132,8 @@ def main() -> int:
         help="tolerance for the 00:00 UTC fidelity check, seconds",
     )
     args = parser.parse_args()
+    if not math.isfinite(args.max_zero_diff) or args.max_zero_diff < 0:
+        parser.error("use a finite non-negative tolerance")
 
     repo_root = Path(__file__).resolve().parent.parent
     eop_path = (repo_root / args.eop).resolve()
@@ -148,6 +151,8 @@ def main() -> int:
         if rows[index + 1]["mjd"] - rows[index]["mjd"] == 1.0
     ]
 
+    if not days:
+        raise ValueError("no consecutive daily rows")
     zero_lines = [date_string(row, 0) for _, row, _ in days]
     zero_values = run_bin(repo_root, eop_path, zero_lines)
 
@@ -161,6 +166,8 @@ def main() -> int:
             print(f"unexpected failure at {label}: {value}", file=sys.stderr)
             return 1
         difference = abs(float(value) - row["ut1"])
+        if not math.isfinite(difference):
+            raise ValueError(f"non-finite comparison at {label}")
         if difference > worst_zero:
             worst_zero = difference
             worst_label = label
@@ -195,6 +202,8 @@ def main() -> int:
                 return 1
             aware = float(value)
             naive = 0.5 * (row["ut1"] + following["ut1"])
+            if not math.isfinite(aware) or not math.isfinite(naive):
+                raise ValueError(f"non-finite midpoint at {label}")
             worst_aware = max(worst_aware, abs(aware - row["ut1"]))
             smallest_naive = min(smallest_naive, abs(naive - row["ut1"]))
 
