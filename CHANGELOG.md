@@ -8,6 +8,9 @@ The format follows Keep a Changelog. This crate uses semantic versioning.
 
 ### Fixed
 
+- Restrict the standalone SOFA drift model to 1960–1971. Select the drift
+  segment before adding the day fraction so a rounded MJD cannot apply the
+  next date's jump early.
 - Apply the fixed TT(TAI) offset to TT, coordinate times and both scientific
   TDB models. Custom DELTET constants still control SPICE geometry and TDT
   spacecraft-clock correlations. Preserve nanoseconds near the GPS origin.

@@ -221,7 +221,11 @@ let lsk = LeapSecondTable::from_lsk(&text)?
   integer leap seconds from 1972 onward for civil conversions. Earlier
   civil UTC is rejected; explicit native formal JDUTC is described below.
 - `LeapSecondSource::Sofa` adds the IAU SOFA `iauDat` drift model for
-  1960–1972 and returns fractional `TAI - UTC`.
+  1960 through 1971 and returns fractional `TAI - UTC`. The standalone
+  `sofa_delta_at(mjd)` accepts `36934 <= mjd < 41317`. Use
+  `LeapSecondTable::delta_at_f64` for a date range spanning 1972.
+  Pass the integral Julian day number and a separate fraction in [0, 1)
+  to preserve the civil date at drift transitions.
 - `LeapSecondPolicy::TableDriven` (default) keeps the last table entry in
   force forever.
 - `LeapSecondPolicy::FrozenAfter { jdn }` ignores entries after the chosen

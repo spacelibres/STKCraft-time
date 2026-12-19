@@ -10,6 +10,7 @@ applies to the stated inputs, model and precision only.
 | Risk | Reproduction in the baseline | Correction and regression |
 | --- | --- | --- |
 | Incorrect scientific origin | A synthetic LSK with DELTA_T_A = 33 gave about +0.816 seconds at the origin of TT(TAI). TCG, TCB and both non-SPICE TDB functions inherited the shift. | Use the exact TT origin in integer seconds and nanoseconds. Keep the chosen LSK on NAIF ET and TDT spacecraft-clock paths. [Scale checks](../../tests/scientific_integrity.rs) |
+| Historical extrapolation | The standalone 1960–1971 drift model returned 52.496946 s at MJD 57754. Rounding up the MJD just before 1968-02-01 applied the next segment prematurely and changed the offset by 0.1 s. | Reject out-of-domain MJDs and select the historical row using the integral civil day. For 2017-01-01 use the leap table, which gives 37 s. |
 | GPS cancellation | At GPS seconds −0.123456789, adding the large epoch offset first lost 47 ns. | Convert the relative interval before shifting the integer origin. Test both signs down to 1 ns. Large floating-point inputs still have binary64 precision limits. |
 | Incorrect EOP provenance | An unknown UT1 flag could become an observation. A damaged Bulletin B field could select Bulletin A. Duplicate dates could discard conflicting data. | Apply the [USNO fixed-column specification](https://maia.usno.navy.mil/ser7/readme.finals2000A), including MJD columns 8–15, flag 58, A 59–68 and B 155–165. Check calendar agreement and require midnight samples. Only absent final data permits fallback. |
 | Apparent precision | Subtracting a full leap offset and adding it back changed a midnight value of −0.4077601 s to −0.4077600999999973 s. The diagnostic binary rounded to nine decimals. | Return the recorded midnight offset directly. Interpolate after translating both endpoints to the query offset. Print round-trip precision, reject invalid comparisons and cover the final complete interval. |
@@ -56,6 +57,8 @@ libraries. The checks read existing inputs and never regenerate expectations.
 | Reference | Sampling | Largest absolute difference in seconds |
 | --- | --- | ---: |
 | CSPICE STR2ET vs checked UTC to ET | Every UTC midnight from 1972-01-01 through 2026-12-31, 20,089 samples, plus 27 positive leap labels | 0, identical binary64 bits |
+| Nominal GPS vs ERFA DAT, GPS and BDT elapsed-time difference and round trips | 17,162 UTC midnights from 1980-01-06 through 2026-12-31, including mathematical BDT before its origin | 0 |
+| ERFA DAT vs historical source | 13,149 checks on 4,383 dates from 1960 through 1971 at midnight, noon and the largest binary64 fraction below one | 0 |
 | ERFA DAT vs integer leap table | Same 20,089 UTC midnights | 0 |
 | ERFA DTDB vs geocentric TDB−TT | 36,526 TT midnights from 1950-01-01 through 2050-01-01 inclusive | 5.638e-18 |
 | ERFA vs scientific TDB and TCG coordinates | Same TT midnight grid | 0 on this grid |
@@ -78,6 +81,8 @@ The live URL changes. Retain the original input for exact replay.
 
 - There were 19,708 Bulletin A rows flagged I, 372 predictions flagged P
   and 50 blank placeholders. Bulletin B supplied 19,662 final values.
+  Independent column extraction reproduced all 20,080 A, 19,662 B and
+  20,080 final-preferred records including their prediction flags.
 - Bulletin A DUT1 at 20,079 UTC midnights matched the parsed values
   exactly. The last sample closes the preceding interpolation interval.
   All 25 positive leaps in this file were included.
@@ -99,7 +104,7 @@ above. Supply the original NASA file and an independently acquired IERS
 file. The sample counts and residuals can change with the EOP snapshot.
 
 ```sh
-python tools/validate_scientific_integrity.py --lsk /path/to/original/naif0012.tls
+python tools/validate_scientific_integrity.py --lsk /path/to/original/naif0012.tls --eop /path/to/finals2000A.all
 python tools/validate_ut1.py --eop /path/to/finals2000A.all --max-zero-diff 0
 python tools/validate_ut1_astropy.py --eop /path/to/finals2000A.all --step 1
 python tools/check_sclk_native.py

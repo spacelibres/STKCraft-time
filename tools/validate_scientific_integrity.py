@@ -66,6 +66,60 @@ def verify_utc(lsk_path, lsk):
     return counts
 
 
+def verify_gnss(lsk):
+    """Ideal clock coordinates. Pre-2006 BDT is a mathematical extension."""
+    context = time.TimeContext(lsk)
+    start = date(1980, 1, 6)
+    count = (date(2026, 12, 31) - start).days + 1
+    for i in range(count):
+        day = start + timedelta(days=i)
+        epoch = context.utc_to_tai(time.UtcDateTime(day.year, day.month, day.day))
+        gps = time.compat.tai_to_gps(epoch)
+        bdt = time.Bdt.from_epoch(epoch)
+        require(gps == i * 86400 + erfa.dat(day.year, day.month, day.day, 0.0) - 19, day)
+        require(gps - bdt.seconds() == 1356 * 604800 + 14, day)
+        require(bdt.to_epoch() == epoch and time.compat.gps_to_tai(gps) == epoch, day)
+    return count
+
+
+def verify_eop(path):
+    """Read published field positions independently of the Rust parser."""
+    text = path.read_text(encoding="ascii")
+    counts = {"sha256": sha(path)}
+    for series in time.EopSeries:
+        samples = time.EopTable.from_finals2000a_series(text, series).samples
+        expected = []
+        for line in text.splitlines():
+            a, b = line[58:68].strip(), line[154:165].strip()
+            use_final = series != time.EopSeries.BulletinA and bool(b)
+            if series == time.EopSeries.BulletinB and not b:
+                continue
+            if use_final or a:
+                require(use_final or line[57] in ("I", "P"), line)
+                expected.append((float(line[7:15]), float(b if use_final else a),
+                                 use_final or line[57] == "I"))
+        require(len(samples) == len(expected) > 0, series)
+        for item, reference in zip(samples, expected):
+            require((item.mjd, item.ut1_minus_utc, item.observed) == reference, item)
+        counts[series.value] = len(samples)
+    return counts
+
+
+def verify_historical(lsk):
+    table = lsk.with_source(time.LeapSecondSource.Sofa)
+    first = date(1960, 1, 1)
+    count = 0
+    for i in range((date(1972, 1, 1) - first).days):
+        day = first + timedelta(days=i)
+        for fraction in (0.0, 0.5, math.nextafter(1.0, 0.0)):
+            expected = erfa.dat(day.year, day.month, day.day, fraction)
+            actual = table.delta_at_f64(day.toordinal() + 1721425, fraction)
+            require(actual == expected, (day, fraction, actual, expected))
+            count += 1
+    require(time.sofa_delta_at(41317.0) is None, "historical extrapolation")
+    return count
+
+
 def verify_scales(lsk):
     # TT midnights, two-part dates. These gates are numeric comparison
     # thresholds only. They do not measure the accuracy of a physical clock.
@@ -99,6 +153,7 @@ def verify_scales(lsk):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lsk", type=Path, required=True)
+    parser.add_argument("--eop", type=Path, help="optional IERS finals2000A.all file")
     args = parser.parse_args()
     lsk = time.LeapSecondTable()
     require(spice.tkvrsn("TOOLKIT") == "CSPICE_N0067", "expected N0067")
@@ -107,7 +162,10 @@ def main():
     try:
         result = {"version": time.__version__, "spiceypy": spice.__version__,
                   "pyerfa": erfa.__version__, "lsk_sha256": sha(args.lsk),
-                  "utc": verify_utc(args.lsk, lsk), "scales": verify_scales(lsk)}
+                  "utc": verify_utc(args.lsk, lsk), "historical": verify_historical(lsk),
+                  "gnss_midnights": verify_gnss(lsk), "scales": verify_scales(lsk)}
+        if args.eop:
+            result["eop"] = verify_eop(args.eop)
         print(json.dumps(result, indent=2, allow_nan=False))
     finally:
         spice.kclear()

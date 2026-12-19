@@ -214,3 +214,28 @@ fn mcp_reports_prediction_use_and_rejects_ambiguous_options() {
     );
     assert!(call("tai_to_tt", json!({"tai_seconds":1,"sec":2})).is_none());
 }
+
+#[test]
+fn historical_drift_cannot_escape_its_date_segment() {
+    use stkcraft_time::leap::{sofa_delta_at, LeapSecondSource, JDN_1972};
+    let lsk = LeapSecondTable::builtin()
+        .unwrap()
+        .with_source(LeapSecondSource::Sofa);
+    for mjd in [
+        36_933.9,
+        41_317.,
+        57_754.,
+        f64::NAN,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    ] {
+        assert_eq!(sofa_delta_at(mjd), None);
+    }
+    let end = f64::from_bits(1.0f64.to_bits() - 1);
+    // ERFA DAT uses the January row even when the summed MJD rounds up.
+    let jan31 = 2_439_887;
+    assert!((lsk.delta_at_f64(jan31, end).unwrap() - 6.285682).abs() < 1e-14);
+    assert!((lsk.delta_at_f64(jan31 + 1, 0.).unwrap() - 6.185682).abs() < 1e-14);
+    assert!((lsk.delta_at_f64(JDN_1972 - 1, end).unwrap() - 9.892242).abs() < 1e-14);
+    assert_eq!(lsk.delta_at_f64(JDN_1972, 0.), Some(10.));
+}

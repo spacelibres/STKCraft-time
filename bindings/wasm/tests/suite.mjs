@@ -34,6 +34,7 @@ export async function run(m,load){
  const raw=await import('../pkg/stkcraft_time.js');throws(()=>new raw.RawEpoch(1n<<64n,0n),'Overflow');throws(()=>new raw.RawEpoch(0n,NaN),'Type');throws(()=>new raw.RawDuration(1n<<128n),'Overflow');const rc=new raw.RawContext();throws(()=>rc.utc_to_epoch([2000,257,1,0,0,0],'Gregorian'),'Range');throws(()=>rc.utc_to_epoch([2000,NaN,1,0,0,0],'Gregorian'),'NonFinite');throws(()=>c.epochToUtc(new Epoch((1n<<63n)-1n)),'EpochOutOfRange');throws(()=>c.etToUtcBatch([1e18]),'EpochOutOfRange');throws(()=>models.dtdbMinusTt(1e300),'NonFinite');
  const modern=new UtcDateTime(2024,1,1,0,0,0.123456789);const legacy=m.compatibility.utcToEt(modern,c);eq(legacy,m.compatibility.taiToEt(c.utcToEpoch(modern),c));eq(m.compatibility.etToTai(legacy,c).seconds,m.compatibility.etToTai(m.compatibility.toScale(c.utcToEpoch(modern),'ET',c),c).seconds);
  eq(ep.toUt1Batch([sample],c)[0],ut1);eq(c.utcToUt1(new UtcDateTime(2017,1,1,12),ep),ut1);
+ throws(()=>models.sofaDeltaAt(41317),'UtcOutOfRange');
  const altered=TimeContext.fromEntries([[2451545n,32]],[33,.001657,.01671,6.239996,1.99096871e-7]);
  const ttZero=new Epoch(43167n,816000000n);
  for(const scale of ['TT','TCG','TCB.IAU','TDB.IAU','TDB.Compact']){

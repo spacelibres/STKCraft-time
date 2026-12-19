@@ -204,8 +204,7 @@ impl LeapSecondTable {
         if jdn >= JDN_1972 {
             self.delta_at_for_jdn(jdn).map(|value| value as f64)
         } else if self.source == LeapSecondSource::Sofa && jdn >= JDN_1960 {
-            let mjd = (jdn - 2_400_001) as f64 + day_fraction;
-            sofa_delta_at(mjd)
+            historical_offset(jdn, day_fraction)
         } else {
             None
         }
@@ -316,21 +315,22 @@ const SOFA_ROWS: &[(i64, f64, f64, f64)] = &[
     (2_439_888, 4.213_170_0, 39_126.0, 0.002_592_0), // 1968-02-01
 ];
 
-/// Returns `TAI - UTC` in seconds for a Modified Julian Date in the
-/// pre-1972 UTC drift era, or `None` before 1960-01-01.
-///
-/// This is the IAU SOFA `iauDat` model. It returns fractional seconds
-/// because UTC seconds were not SI seconds before 1972.
+/// Returns historical TAI minus UTC in seconds for 1960-01-01 through
+/// 1971-12-31. Outside this interval or for non-finite MJDs, returns None.
+/// Use [`LeapSecondTable::delta_at_f64`] to select the post-1971 leap table.
 pub fn sofa_delta_at(mjd: f64) -> Option<f64> {
-    let mut value = None;
-
-    for &(start_jdn, base, reference_mjd, drift) in SOFA_ROWS {
-        let start_mjd = (start_jdn - 2_400_001) as f64;
-        if mjd < start_mjd {
-            break;
-        }
-        value = Some(base + (mjd - reference_mjd) * drift);
+    if !((JDN_1960 - 2_400_001) as f64..(JDN_1972 - 2_400_001) as f64).contains(&mjd) {
+        return None;
     }
+    let day = mjd as i64;
+    historical_offset(day + 2_400_001, mjd - day as f64)
+}
 
-    value
+fn historical_offset(jdn: i64, fraction: f64) -> Option<f64> {
+    // Select the drift segment from the civil day, as in SOFA DAT. Adding
+    // a near-one fraction to MJD first can round up to tomorrow's segment.
+    let row = SOFA_ROWS.partition_point(|&(start, ..)| start <= jdn);
+    let (_, base, reference_mjd, drift) = SOFA_ROWS[row.checked_sub(1)?];
+    let mjd = (jdn - 2_400_001) as f64 + fraction;
+    Some(base + (mjd - reference_mjd) * drift)
 }

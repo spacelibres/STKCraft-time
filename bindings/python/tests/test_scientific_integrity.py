@@ -18,6 +18,12 @@ def test_scientific_results_do_not_follow_custom_deltet():
     assert t.TimeContext(custom).to_et(origin) != t.TimeContext(table).to_et(origin)
 
 
+def test_historical_model_coverage():
+    table = t.LeapSecondTable().with_source(t.LeapSecondSource.Sofa)
+    assert t.sofa_delta_at(41317.0) is None
+    assert table.delta_at_f64(2439887, 0.9999999999999999) == pytest.approx(6.285682, abs=1e-14)
+
+
 def test_gps_near_origin_and_eop_validation():
     assert t.compat.tai_to_gps(t.Epoch(-630719981, 1)) == 1e-9
     assert t.compat.gps_to_tai(-1e-9) == t.Epoch(-630719982, 999999999)

@@ -489,7 +489,7 @@ date.
 Before 1972, UTC seconds were not SI seconds. The default
 `LeapSecondSource::IersOnly` civil path matches the NAIF LSK and rejects pre-1972
 UTC. Selecting `LeapSecondSource::Sofa` additionally enables the IAU
-SOFA `iauDat` drift model for 1960-1972, including positive and negative
+SOFA `iauDat` drift model for 1960 through 1971, including positive and negative
 mini-leaps in the final minute and fractional `TAI - UTC`. Historical
 conversions are checked against independent ERFA vectors at every model
 transition. The SOFA drift/mini-leap convention has overlaps/gaps of a few
