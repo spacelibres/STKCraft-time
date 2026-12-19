@@ -473,6 +473,12 @@ impl NativeSclk {
     fn new(text: &str, id: i32) -> PyResult<Self> {
         SclkKernel::parse(text, id).map(Self).map_err(err)
     }
+    #[staticmethod]
+    fn parse_native(text: &str, id: i32) -> PyResult<Self> {
+        SclkKernel::parse_native(text, id)
+            .map(Self)
+            .map_err(native_sclk_error)
+    }
     fn info(&self) -> (i32, i32, String, usize, Vec<i64>, Vec<i64>, f64) {
         (
             self.0.spacecraft_id(),
@@ -500,31 +506,6 @@ impl NativeSclk {
     }
     fn fields_from_ticks(&self, x: f64) -> PyResult<Vec<i64>> {
         finite(x)?;
-        let (starts, ends) = self.0.partitions();
-        if !(starts.is_empty() && ends.is_empty() || starts.len() == 1 && starts[0] == 0.0) {
-            return self.0.fields_from_ticks(x).map_err(err);
-        }
-        let rounded = x.round();
-        if x < 0.0 || (x - rounded).abs() > 1e-6 {
-            return self.0.fields_from_ticks(x).map_err(err);
-        }
-        if rounded >= i64::MAX as f64 {
-            return Err(overflow());
-        }
-        // Validation-only mirror of the core's reverse modulus decomposition.
-        let mut remainder = rounded as i64;
-        for index in (1..self.0.n_fields()).rev() {
-            let modulus = self.0.moduli()[index];
-            (remainder % modulus)
-                .checked_add(self.0.offsets()[index])
-                .ok_or_else(overflow)?;
-            remainder /= modulus;
-        }
-        if remainder < self.0.moduli()[0] {
-            remainder
-                .checked_add(self.0.offsets()[0])
-                .ok_or_else(overflow)?;
-        }
         self.0.fields_from_ticks(x).map_err(err)
     }
     fn parse_string(&self, s: &str) -> PyResult<Vec<i64>> {
@@ -738,7 +719,7 @@ fn legacy_to(e: &NativeEpoch, l: &NativeLsk, scale: &str) -> PyResult<f64> {
         _ => return Err(err("InvalidScale")),
     })
 }
-// VALIDATION ONLY, tied to the exact =0.2.6 std core dependency. These
+// VALIDATION ONLY, tied to the exact =0.2.7 std core dependency. These
 // discarded f64 intermediates mirror convert/tdb/dtdb/coord inverse order to
 // check the argument before their infallible Epoch constructor. Every returned
 // scientific result still comes from the original public core function below.
@@ -857,7 +838,7 @@ fn jdn_to_calendar(j: i64, calendar: &str) -> PyResult<(i32, u8, u8)> {
     if !(-700_000_000_000..=700_000_000_000).contains(&j) {
         return Err(overflow());
     }
-    Ok(c::calendar::jdn_to_calendar(j, cal(calendar)?))
+    c::calendar::checked_jdn_to_calendar(j, cal(calendar)?).map_err(err)
 }
 #[pyfunction]
 fn jd_to_calendar(j: f64) -> PyResult<(i32, u8, u8, u8, u8, f64)> {
@@ -865,7 +846,7 @@ fn jd_to_calendar(j: f64) -> PyResult<(i32, u8, u8, u8, u8, f64)> {
     if j.abs() > 700_000_000_000.0 {
         return Err(overflow());
     }
-    Ok(c::format::jd_to_calendar(j))
+    c::format::checked_jd_to_calendar(j).map_err(err)
 }
 #[pyfunction]
 fn days_in_month(y: i32, m: u8, calendar: &str) -> PyResult<Option<u8>> {
@@ -961,15 +942,7 @@ fn wgc_calendar_ymd(et: f64, system: &str, lsk: &NativeLsk) -> PyResult<String> 
 }
 
 fn wgc_calendar_format(et: f64, system: &str, lsk: &NativeLsk, ymd: bool) -> PyResult<String> {
-    use c::wgc_gps::WgcCalendarSystem;
-    let system = match system {
-        "UTC" => WgcCalendarSystem::Utc,
-        "TDB" => WgcCalendarSystem::Tdb,
-        "TT" => WgcCalendarSystem::Tt,
-        "TDT" => WgcCalendarSystem::Tdt,
-        "GPS" => WgcCalendarSystem::Gps,
-        _ => return Err(PyValueError::new_err("InvalidTimeSystem")),
-    };
+    let system = calendar_system(system)?;
     let et = NaifEt::from_seconds(et).map_err(err)?;
     if ymd {
         c::wgc_gps::et_to_calendar_ymd(et, system, &lsk.0)
@@ -977,6 +950,35 @@ fn wgc_calendar_format(et: f64, system: &str, lsk: &NativeLsk, ymd: bool) -> PyR
         c::wgc_gps::et_to_calendar_doy(et, system, &lsk.0)
     }
     .map_err(err)
+}
+
+fn calendar_system(system: &str) -> PyResult<c::wgc_gps::WgcCalendarSystem> {
+    system
+        .parse()
+        .map_err(|_| PyValueError::new_err("InvalidTimeSystem"))
+}
+
+#[pyfunction]
+fn wgc_output(
+    py: Python<'_>,
+    et: f64,
+    system: &str,
+    format: &str,
+    lsk: &NativeLsk,
+    picture: Option<&str>,
+) -> PyResult<Py<PyAny>> {
+    use c::wgc_gps::{format_output, WgcFormatError, WgcOutput};
+    let et = NaifEt::from_seconds(et).map_err(err)?;
+    let output = format_output(et, calendar_system(system)?, format, picture, &lsk.0).map_err(
+        |e| match e {
+            WgcFormatError::Contract(c) => err(c),
+            other => err(other),
+        },
+    )?;
+    match output {
+        WgcOutput::Text(text) => Ok(text.into_pyobject(py)?.into_any().unbind()),
+        WgcOutput::Number(number) => Ok(number.into_pyobject(py)?.into_any().unbind()),
+    }
 }
 
 #[pymodule]
@@ -1024,7 +1026,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
         wgc_gps_seconds_to_et,
         wgc_et_to_gps_display_seconds,
         wgc_calendar_doy,
-        wgc_calendar_ymd
+        wgc_calendar_ymd,
+        wgc_output
     );
     m.add("VERSION", env!("CARGO_PKG_VERSION"))?;
     Ok(())

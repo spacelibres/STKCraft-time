@@ -156,12 +156,18 @@ pub fn etcal(et: f64, precision: usize) -> String {
     // Split before adding an absolute Julian Date: adding a microsecond to
     // 2451545.0 would round it away at f64 resolution.
     let day_offset = math::floor(et / 86_400.0);
-    if day_offset < i64::MIN as f64 || day_offset >= i64::MAX as f64 {
+    let first = calendar::gregorian_to_jdn(i32::MIN, 1, 1);
+    let last = calendar::gregorian_to_jdn(i32::MAX, 12, 31);
+    if day_offset < (first - J2000_JDN - 1) as f64 || day_offset > (last - J2000_JDN) as f64 {
         return "INVALID ET".to_string();
     }
     let seconds = et - day_offset * 86_400.0;
     let jdn = J2000_JDN + day_offset as i64;
     let seconds_of_day = 43_200.0 + seconds;
+    let day = jdn + math::floor(seconds_of_day / 86_400.0) as i64;
+    if !(first..=last).contains(&day) {
+        return "INVALID ET".to_string();
+    }
     let (year, month, day, hour, minute, second) = calendar_from_jdn_seconds(jdn, seconds_of_day);
 
     spice_calendar(
@@ -170,7 +176,21 @@ pub fn etcal(et: f64, precision: usize) -> String {
     )
 }
 
+/// Convert a finite Julian Date whose Gregorian year fits in `i32`.
+///
+/// # Errors
+/// Returns [`TimeError::Overflow`] for a non-finite or out-of-range input.
+pub fn checked_jd_to_calendar(jd: f64) -> Result<(i32, u8, u8, u8, u8, f64), TimeError> {
+    let day = math::floor(jd + 0.5);
+    if !day.is_finite() {
+        return Err(TimeError::Overflow);
+    }
+    calendar::checked_jdn_to_calendar(day as i64, Calendar::Gregorian)?;
+    Ok(jd_to_calendar(jd))
+}
+
 /// Decomposes a Julian Date into a Gregorian calendar representation.
+/// For untrusted input, use [`checked_jd_to_calendar`].
 pub fn jd_to_calendar(jd: f64) -> (i32, u8, u8, u8, u8, f64) {
     let shifted = jd + 0.5;
     let mut jdn = math::floor(shifted) as i64;
@@ -487,10 +507,10 @@ fn final_minute_length(dt: &UtcDateTime, options: &FormatOptions<'_>) -> Option<
 }
 
 fn increment_minute(dt: &mut UtcDateTime, calendar: Calendar) {
-    dt.minute += 1;
+    dt.minute = dt.minute.saturating_add(1);
     if dt.minute >= 60 {
         dt.minute = 0;
-        dt.hour += 1;
+        dt.hour = dt.hour.saturating_add(1);
         if dt.hour >= 24 {
             dt.hour = 0;
             increment_day(dt, calendar);

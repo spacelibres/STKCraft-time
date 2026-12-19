@@ -191,9 +191,8 @@ impl Bdt {
     }
 }
 
-// Legacy UTC inversion subtracts adjacent offsets as i32. Validate the
-// active integer table before delegation; frozen entries and the separate
-// historical SOFA route do not participate in that arithmetic.
+// The BDT contract checks all active jumps, including those outside the
+// queried interval. Frozen entries and historical SOFA remain separate.
 fn check_active_kernel_jumps(lsk: &LeapSecondTable) -> Result<(), TimeError> {
     for (index, pair) in lsk.entries().windows(2).enumerate() {
         if lsk.is_active_index(index + 1) {

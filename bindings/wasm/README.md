@@ -1,6 +1,6 @@
 # JavaScript, TypeScript and WebAssembly
 
-Independent adapter crate and npm candidate `@stkcraft/time`, version 0.2.6.
+Independent adapter crate and npm candidate `@stkcraft/time`, version 0.2.7.
 The package name is a candidate until registry ownership is confirmed.
 Rust build floor: 1.88; tested Node 24, Chrome, and module Workers. Core
 retains its independent Rust 1.75 contract. Adapter uses the core's `std`
@@ -95,3 +95,8 @@ interpolation and UT1 forward results reject overflow as NonFinite. Inverse
 UT1 preflights the sum of input/offset magnitudes against core Epoch
 representability before iteration. Batch failures retain scalar codes and
 TimeError classification and add index.
+
+Use `context.formatWgcOutput(et, system, format, picture?)` for text or
+numeric WGC output. `SclkKernel.parseNative(text, spacecraftId)` requires
+type-1 string metadata and preserves captured SPICE errors in `error.code`.
+The [core format table](../../docs/API.md) lists supported CUSTOM tokens.

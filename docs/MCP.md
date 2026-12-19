@@ -102,6 +102,7 @@ tools have no `lsk_path` argument. UTC tools accept `calendar`: `gregorian`
 | `wgc_gps_seconds_to_et` | `gps_seconds`, optional `lsk_path` | Checked ET for finite GPS seconds past GPS zero. |
 | `wgc_et_to_gps_seconds` | `et`, optional `lsk_path` | WGC's six-decimal numeric GPS seconds display cell. |
 | `wgc_gps_seconds_to_week_tow` | `gps_seconds`, optional `lsk_path` | WGC's six-decimal GPS week/TOW display. |
+| `wgc_format_output` | `et`, `system`, `format`, optional `picture` and `lsk_path` | A numeric or text output cell under `value`. |
 | `wgc_et_to_calendar` | `et`, `system`, `format`, optional `lsk_path` | WGC-style six-decimal `ymd` or `doy` calendar string. |
 | `utc_to_ut1` | UTC fields, `eop_path` | UT1 seconds past `2000-01-01T00:00:00 UT1`. |
 | `ut1_to_utc` | `ut1_seconds`, `eop_path` | Civil UTC fields and ISO 8601. |
@@ -114,8 +115,11 @@ EOP tools also accept `eop_series` (`a`, `b`, `final`) and
 `observed_only` (boolean). `sclk_path` must be a type-1 SCLK kernel.
 
 The WGC calendar `system` is one of `UTC`, `TDB`, `TT`, `TDT`, or `GPS`.
-The WGC tools expose explicit conversions, not the WGC request dispatcher or
-arbitrary custom pictures. JSON cannot carry NaN or infinity as a number;
+For `wgc_format_output`, use the uppercase format names and numeric CUSTOM
+picture subset in [the API guide](API.md). The original calendar tool
+retains its lowercase `ymd` and `doy` arguments. Both SCLK tools accept
+`native: true` to require explicit native string metadata at load time.
+JSON cannot carry NaN or infinity as a number, and
 checked ET conversions also reject non-finite week/TOW values. GPS seconds
 and calendar output cells are display-rounded, not lossless epoch values.
 The server enables round-trip binary64 JSON parsing so that an encoded

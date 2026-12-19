@@ -5,7 +5,7 @@ const SECONDS_PER_DAY: f64 = 86400.0;
 const HALF_DAY: f64 = 43200.0;
 const DAY_NUMBER_2000: i32 = 730119;
 const JULIAN_DAY_1_AD: f64 = 1721425.5;
-const MAX_LEAP_ENTRIES: usize = 140;
+pub(crate) const MAX_LEAP_ENTRIES: usize = 140;
 
 pub(crate) fn julian_utc(
     et: f64,

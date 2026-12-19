@@ -114,6 +114,7 @@ pub struct SclkKernel {
     coefficients: Vec<SclkCoefficient>,
     delimiter: char,
     native_delimiter_code: Option<i64>,
+    has_offsets: bool,
     partition_start: Vec<f64>,
     partition_end: Vec<f64>,
     max_encoded_ticks: Option<f64>,
@@ -302,6 +303,9 @@ impl SclkKernel {
         if self.n_fields > 10 {
             return Err(SclkStringError("SPICE(VALUEOUTOFRANGE)"));
         }
+        if !self.has_offsets {
+            return Err(SclkStringError("SPICE(KERNELVARNOTFOUND)"));
+        }
         match self.native_delimiter_code {
             None => Err(SclkStringError("SPICE(KERNELVARNOTFOUND)")),
             Some(1..=5) => Ok(()),
@@ -362,8 +366,69 @@ impl SclkKernel {
     /// looked up with the magnitude, matching NAIF kernels such as
     /// `MRO_SCLKSCET` (variables `_74`, clock id `-74`).
     pub fn parse(text: &str, spacecraft_id: i32) -> Result<Self, TimeError> {
-        let tokens = tokenize(&extract_data(text)?);
+        Self::parse_tokens(tokenize(&extract_data(text)?), spacecraft_id)
+    }
 
+    /// Load a type-1 clock for native string operations, checking numeric
+    /// pool metadata before applying the legacy parser's optional defaults.
+    ///
+    /// # Errors
+    /// Returns captured N0067 short symbols for missing variables, array sizes,
+    /// selector ranges and partition counts. Other kernel errors stay typed
+    /// as [`NativeSclkError::Time`]. Use [`Self::parse`] for a numerical map
+    /// without partitions or output metadata.
+    pub fn parse_native(text: &str, spacecraft_id: i32) -> Result<Self, NativeSclkError> {
+        let tokens = tokenize(&extract_data(text).map_err(NativeSclkError::Time)?);
+        let native = |name| NativeSclkError::Native(SclkStringError(name));
+        let values = |key: &str| {
+            let index = find_var(&tokens, key, spacecraft_id)
+                .ok_or_else(|| native("SPICE(KERNELVARNOTFOUND)"))?;
+            parse_list(&tokens, index).map_err(NativeSclkError::Time)
+        };
+        let selector = |key: &str, max| {
+            let list = values(key)?;
+            if list.len() > 1 {
+                return Err(native("SPICE(ARRAYTOOSMALL)"));
+            }
+            let value = first(list)
+                .and_then(parse_i64)
+                .map_err(NativeSclkError::Time)?;
+            if !(1..=max).contains(&value) {
+                return Err(native("SPICE(VALUEOUTOFRANGE)"));
+            }
+            Ok(value as usize)
+        };
+        let count = selector("SCLK01_N_FIELDS", 10)?;
+        if find_var(&tokens, "SCLK01_TIME_SYSTEM", spacecraft_id).is_some() {
+            selector("SCLK01_TIME_SYSTEM", 2)?;
+        }
+        for key in ["SCLK01_MODULI", "SCLK01_OFFSETS"] {
+            if values(key)?.len() != count {
+                return Err(native("SPICE(INVALIDSIZE)"));
+            }
+        }
+        selector("SCLK01_OUTPUT_DELIM", 5)?;
+        let coefficients = values("SCLK01_COEFFICIENTS")?.len();
+        if coefficients < 3 {
+            return Err(native("SPICE(SIZEOUTOFRANGE)"));
+        }
+        if coefficients % 3 != 0 {
+            return Err(native("SPICE(INVALIDSIZE)"));
+        }
+        let starts = values("SCLK_PARTITION_START")?.len();
+        if starts != values("SCLK_PARTITION_END")?.len() {
+            return Err(native("SPICE(NUMPARTSUNEQUAL)"));
+        }
+        if starts == 0 {
+            return Err(NativeSclkError::Time(TimeError::SclkParse));
+        }
+        if starts > 9999 {
+            return Err(native("SPICE(TOOMANYPARTITIONS)"));
+        }
+        Self::parse_tokens(tokens, spacecraft_id).map_err(NativeSclkError::Time)
+    }
+
+    fn parse_tokens(tokens: Vec<String>, spacecraft_id: i32) -> Result<Self, TimeError> {
         let n_fields_token = find_var(&tokens, "SCLK01_N_FIELDS", spacecraft_id)
             .ok_or(TimeError::SclkMissing("SCLK01_N_FIELDS"))?;
         let n_fields_values = parse_list(&tokens, n_fields_token)?;
@@ -398,7 +463,8 @@ impl SclkKernel {
             return Err(TimeError::SclkParse);
         }
 
-        let offsets = match find_var(&tokens, "SCLK01_OFFSETS", spacecraft_id) {
+        let offsets_index = find_var(&tokens, "SCLK01_OFFSETS", spacecraft_id);
+        let offsets = match offsets_index {
             Some(index) => parse_i64_list(&tokens, index)?,
             None => alloc::vec![0i64; n_fields],
         };
@@ -487,6 +553,7 @@ impl SclkKernel {
             coefficients,
             delimiter,
             native_delimiter_code,
+            has_offsets: offsets_index.is_some(),
             partition_start,
             partition_end,
             max_encoded_ticks,
@@ -583,20 +650,27 @@ impl SclkKernel {
         if (ticks - rounded).abs() > 1e-6 {
             return Err(TimeError::SclkParse);
         }
+        if rounded >= -(i64::MIN as f64) {
+            return Err(TimeError::Overflow);
+        }
         let mut remainder = rounded as i64;
 
         let mut fields = alloc::vec![0i64; self.n_fields];
 
         for index in (1..self.n_fields).rev() {
             let modulus = self.moduli[index];
-            fields[index] = remainder % modulus + self.offsets[index];
+            fields[index] = (remainder % modulus)
+                .checked_add(self.offsets[index])
+                .ok_or(TimeError::Overflow)?;
             remainder /= modulus;
         }
 
         if remainder >= self.moduli[0] {
             return Err(TimeError::SclkParse);
         }
-        fields[0] = remainder + self.offsets[0];
+        fields[0] = remainder
+            .checked_add(self.offsets[0])
+            .ok_or(TimeError::Overflow)?;
 
         Ok(fields)
     }
@@ -669,15 +743,13 @@ impl SclkKernel {
     /// as a finite integer epoch.
     pub fn ticks_to_tai(&self, ticks: f64, lsk: &LeapSecondTable) -> Result<Epoch, TimeError> {
         let parallel = self.parallel_seconds(ticks)?;
-        let tai = match self.time_system {
-            SclkTimeSystem::Tdb => {
-                let mean_anomaly = lsk.m0 + lsk.m1 * parallel;
-                let eccentric_anomaly = mean_anomaly + lsk.eb * math::sin(mean_anomaly);
-                parallel - lsk.delta_t_a + 43_200.0 - lsk.k * math::sin(eccentric_anomaly)
+        match self.time_system {
+            SclkTimeSystem::Tdb => crate::convert::checked_et_to_tai(parallel, lsk),
+            SclkTimeSystem::Tdt => {
+                Epoch::checked_from_tai_seconds(parallel - lsk.delta_t_a + 43_200.0)
             }
-            SclkTimeSystem::Tdt => parallel - lsk.delta_t_a + 43_200.0,
-        };
-        Epoch::checked_from_tai_seconds(tai).ok_or(TimeError::Overflow)
+        }
+        .ok_or(TimeError::Overflow)
     }
 
     // SCET01 rounds the interpolated ticks before checking the clock range.
@@ -1035,6 +1107,14 @@ impl SclkClock<'_> {
     /// # Errors
     /// Preserves string errors separately from tick/time conversion errors.
     pub fn native_et_to_sclk(&self, et: f64) -> Result<String, NativeSclkError> {
+        self.kernel
+            .validate_native_string_metadata()
+            .map_err(NativeSclkError::Native)?;
+        if self.kernel.partition_start.is_empty() {
+            return Err(NativeSclkError::Native(SclkStringError(
+                "SPICE(KERNELVARNOTFOUND)",
+            )));
+        }
         if et.is_finite() {
             let parallel = match self.kernel.time_system {
                 SclkTimeSystem::Tdb => et,

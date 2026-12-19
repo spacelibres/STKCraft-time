@@ -52,6 +52,9 @@ def wgc_gps_seconds_to_et(value: float, lsk: LeapSecondTable) -> NaifEt:
 def et_to_wgc_gps_display_seconds(et: NaifEt, lsk: LeapSecondTable) -> float:
     ...
 
+def format_wgc_output(et: NaifEt, system: str | WgcCalendarSystem, format: str, lsk: LeapSecondTable, picture: str | None = None) -> str | float:
+    ...
+
 def et_to_wgc_calendar_doy(et: NaifEt, system: str | WgcCalendarSystem, lsk: LeapSecondTable) -> str:
     ...
 
@@ -549,6 +552,10 @@ class SclkStringContext:
 class SclkKernel(object):
 
     def __init__(self, text: str | bytes, spacecraft_id: int) -> None:
+        ...
+
+    @classmethod
+    def parse_native(cls, text: str | bytes, spacecraft_id: int) -> SclkKernel:
         ...
 
     @classmethod

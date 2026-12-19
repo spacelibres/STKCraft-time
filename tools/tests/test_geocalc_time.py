@@ -101,13 +101,17 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(rows[(0, 399, 0, "epoch")]["state"], [99.5] * 6)
 
     def test_actual_client_with_explicit_official_kernel(self):
-        """Opt in with STKCRAFT_VALIDATION_SPK; needs Cargo and spiceypy."""
+        """Set STKCRAFT_VALIDATION_SPK and optionally STKCRAFT_VALIDATION_GEOCALC."""
         spk = os.environ.get("STKCRAFT_VALIDATION_SPK")
         if not spk:
             self.skipTest("set STKCRAFT_VALIDATION_SPK to an official local SPK")
         with tempfile.TemporaryDirectory() as directory:
             report = Path(directory) / "report.json"
-            self.assertEqual(self.validator.main(["--spk", spk, "--report", str(report)]), 0)
+            args = ["--spk", spk, "--report", str(report)]
+            geocalc = os.environ.get("STKCRAFT_VALIDATION_GEOCALC")
+            if geocalc:
+                args.extend(["--geocalc", geocalc])
+            self.assertEqual(self.validator.main(args), 0)
             import json
             result = json.loads(report.read_text(encoding="utf-8"))
             self.assertEqual(result["status"], "passed")

@@ -30,18 +30,9 @@ fn native_sclk_string_error(e: core::sclk::SclkStringError) -> JsValue {
     error(e.spice_short(), e.spice_short())
 }
 fn wgc_calendar_system(system: &str) -> Result<core::wgc_gps::WgcCalendarSystem, JsValue> {
-    use core::wgc_gps::WgcCalendarSystem;
-    match system {
-        "UTC" => Ok(WgcCalendarSystem::Utc),
-        "TDB" => Ok(WgcCalendarSystem::Tdb),
-        "TT" => Ok(WgcCalendarSystem::Tt),
-        "TDT" => Ok(WgcCalendarSystem::Tdt),
-        "GPS" => Ok(WgcCalendarSystem::Gps),
-        _ => Err(error(
-            "InvalidTimeSystem",
-            "Unknown WGC calendar time system",
-        )),
-    }
+    system
+        .parse()
+        .map_err(|message: &str| error("InvalidTimeSystem", message))
 }
 fn num(v: &JsValue) -> Result<f64, JsValue> {
     v.as_f64()
@@ -78,6 +69,15 @@ fn civil_jdn(j: i64) -> Result<i64, JsValue> {
         Err(error("Range", "JDN exceeds binding calendar range"))
     } else {
         Ok(j)
+    }
+}
+// Keep the JS floating-result error code when the core catches overflow
+// before the adapter receives a non-finite value.
+fn float_error(e: TimeError) -> JsValue {
+    if e == TimeError::Overflow {
+        error("NonFinite", "Calculation produced a non-finite result")
+    } else {
+        err(e)
     }
 }
 fn finite_result(n: f64) -> Result<f64, JsValue> {
@@ -388,6 +388,31 @@ impl RawContext {
         let et = core::contract::NaifEt::from_seconds(et).map_err(err)?;
         core::wgc_gps::et_to_gps_display_seconds(et, &self.lsk).map_err(err)
     }
+    pub fn wgc_output(
+        &self,
+        et: f64,
+        system: &str,
+        format: &str,
+        picture: Option<String>,
+    ) -> Result<JsValue, JsValue> {
+        use core::wgc_gps::{format_output, WgcFormatError, WgcOutput};
+        let et = core::contract::NaifEt::from_seconds(et).map_err(err)?;
+        let output = format_output(
+            et,
+            wgc_calendar_system(system)?,
+            format,
+            picture.as_deref(),
+            &self.lsk,
+        )
+        .map_err(|e| match e {
+            WgcFormatError::Contract(c) => err(c),
+            other => err(other),
+        })?;
+        Ok(match output {
+            WgcOutput::Text(text) => text.into(),
+            WgcOutput::Number(number) => number.into(),
+        })
+    }
     pub fn wgc_calendar_doy(&self, et: f64, system: &str) -> Result<String, JsValue> {
         let system = wgc_calendar_system(system)?;
         let et = core::contract::NaifEt::from_seconds(et).map_err(err)?;
@@ -633,6 +658,12 @@ impl RawSclk {
             },
         })
     }
+    pub fn parse_native(text: &str, id: JsValue) -> Result<RawSclk, JsValue> {
+        let id = int(&id, i32::MIN as i64, i32::MAX as i64)? as i32;
+        let inner = SclkKernel::parse_native(text, id).map_err(native_sclk_error)?;
+        sclk_bound(&inner)?;
+        Ok(Self { inner })
+    }
     pub fn encode_native(&self, text: &str) -> Result<f64, JsValue> {
         self.inner
             .encode_native_sclk(text)
@@ -707,25 +738,12 @@ impl RawSclk {
     }
     pub fn fields(&self, v: JsValue) -> Result<Array, JsValue> {
         let value = num(&v)?;
-        if value >= 0.0 && value < i64::MAX as f64 {
-            let mut remainder = value.round() as i64;
-            for index in (1..self.inner.n_fields()).rev() {
-                let m = self.inner.moduli()[index];
-                (remainder % m)
-                    .checked_add(self.inner.offsets()[index])
-                    .ok_or_else(|| error("Overflow", "Decoded clock field exceeds i64"))?;
-                remainder /= m;
-            }
-            remainder
-                .checked_add(self.inner.offsets()[0])
-                .ok_or_else(|| error("Overflow", "Decoded clock field exceeds i64"))?;
-        }
-        if num(&v)? >= i64::MAX as f64 {
+        if value >= i64::MAX as f64 {
             return Err(error("Range", "Ticks cannot be narrowed to i64 fields"));
         }
         Ok(self
             .inner
-            .fields_from_ticks(num(&v)?)
+            .fields_from_ticks(value)
             .map_err(err)?
             .into_iter()
             .map(|n| bi(n as i128))
@@ -802,7 +820,7 @@ impl RawEop {
         })
     }
     pub fn interpolate(&self, v: JsValue) -> Result<f64, JsValue> {
-        finite_result(self.inner.ut1_minus_utc(num(&v)?).map_err(err)?)
+        finite_result(self.inner.ut1_minus_utc(num(&v)?).map_err(float_error)?)
     }
     pub fn to_ut1(&self, c: &RawContext, e: &RawEpoch, offset: bool) -> Result<f64, JsValue> {
         finite_result(
@@ -811,7 +829,7 @@ impl RawEop {
             } else {
                 core::convert::tai_to_ut1(e.inner, &c.lsk, &self.inner)
             }
-            .map_err(err)?,
+            .map_err(float_error)?,
         )
     }
     pub fn from_ut1(&self, c: &RawContext, v: JsValue) -> Result<RawEpoch, JsValue> {
@@ -987,7 +1005,7 @@ pub fn calendar_call(op: &str, a: Array, c: &str) -> Result<JsValue, JsValue> {
             if !(-700000000000..=700000000000).contains(&j) {
                 return Err(error("Range", "JDN outside i32 calendar year range"));
             }
-            let (y, m, d) = core::calendar::jdn_to_calendar(j, ca);
+            let (y, m, d) = core::calendar::checked_jdn_to_calendar(j, ca).map_err(err)?;
             [JsValue::from(y), m.into(), d.into()]
                 .into_iter()
                 .collect::<Array>()
@@ -1159,7 +1177,7 @@ pub fn format_numeric(style: &str, v: JsValue, p: JsValue) -> Result<JsValue, Js
     Ok(match style {
         "etcal" => core::format::etcal(n, int(&p, 0, 9)? as usize).into(),
         "jdToCalendar" => {
-            let (y, m, d, h, mi, s) = core::format::jd_to_calendar(n);
+            let (y, m, d, h, mi, s) = core::format::checked_jd_to_calendar(n).map_err(err)?;
             [
                 JsValue::from(y),
                 m.into(),
@@ -1188,7 +1206,7 @@ impl RawEop {
             out.push(
                 finite_result(
                     core::convert::tai_to_ut1(e.inner, &c.lsk, &self.inner)
-                        .map_err(|e| batch_error(err(e), i))?,
+                        .map_err(|e| batch_error(float_error(e), i))?,
                 )
                 .map_err(|e| batch_error(e, i))?,
             );
@@ -1199,7 +1217,7 @@ impl RawEop {
 #[wasm_bindgen]
 impl RawContext {
     pub fn legacy_utc_et(&self, a: Array, c: &str) -> Result<f64, JsValue> {
-        finite_result(core::convert::utc_to_et(&utc(&a)?, cal(c)?, &self.lsk).map_err(err)?)
+        finite_result(core::convert::utc_to_et(&utc(&a)?, cal(c)?, &self.lsk).map_err(float_error)?)
     }
     pub fn legacy_et_utc(&self, v: JsValue, c: &str) -> Result<Array, JsValue> {
         let n = num(&v)?;

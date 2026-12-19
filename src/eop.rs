@@ -242,7 +242,12 @@ impl EopTable {
         }
 
         let fraction = (mjd - before.mjd) / span;
-        Ok(before.ut1_minus_utc + fraction * (after.ut1_minus_utc - before.ut1_minus_utc))
+        let value = before.ut1_minus_utc + fraction * (after.ut1_minus_utc - before.ut1_minus_utc);
+        if span.is_finite() && value.is_finite() {
+            Ok(value)
+        } else {
+            Err(TimeError::Overflow)
+        }
     }
 
     /// Returns the MJD range covered by the table.

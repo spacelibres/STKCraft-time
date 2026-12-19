@@ -12,7 +12,7 @@
 
 # `stkcraft-time` API guide
 
-This guide shows how to call the public API of `stkcraft-time` 0.2.6. It
+This guide shows how to call the public API of `stkcraft-time` 0.2.7. It
 is task-oriented: each section answers "which function do I call, and what
 data do I need to load first?" For item-level reference documentation,
 run:
@@ -59,13 +59,13 @@ replaces it.
 
 ```toml
 [dependencies]
-stkcraft-time = "0.2.6"
+stkcraft-time = "0.2.7"
 
 # no_std + alloc:
-# stkcraft-time = { version = "0.2.6", default-features = false }
+# stkcraft-time = { version = "0.2.7", default-features = false }
 
 # or pin the repository:
-# stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.6" }
+# stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.7" }
 ```
 
 The internal epoch representation is integer seconds plus nanoseconds;
@@ -362,26 +362,34 @@ UTC. The implementation follows the observed N0067 TIMOUT rounding path,
 including its intermediate binary64 arithmetic and calendar reconstruction.
 See `tests/reference/wgc-gps-input/README.md` for exact sample coverage.
 
-These helpers do not implement the WGC request dispatcher, arbitrary CUSTOM
-`timout` pictures, or the complete format/time-system combination matrix.
-Some combinations documented as inapplicable are accepted or fall back in
-the live service; see `format-combinations.json` rather than assuming a
-validation error. The live server's kernel-set bytes were not independently
-retrieved. No exhaustive WGC parity is claimed.
+Use `wgc_gps::format_output(et, system, format, picture, &lsk)` for a
+single TIME_CONVERSION output cell. Pass a checked `NaifEt`, one of the
+five systems above, an uppercase format name and an optional picture.
+The result distinguishes `WgcOutput::Text` from `WgcOutput::Number`.
 
-| WebGeocalc time format | Scope of these explicit helpers |
+| Format | Observed output |
 | --- | --- |
-| `WEEK_TOW` | Tested input parsing and GPS display output; no generic request dispatch. |
-| `SECONDS_PAST_GPS0` | Finite GPS numeric input to ET and six-decimal GPS numeric output. |
-| `CALENDAR`, `CALENDAR_YMD`, `CALENDAR_DOY` | Tested YMD/DOY output; no complete WGC calendar-string input grammar. |
-| `JULIAN` | No complete WGC-shaped input/output contract; the separate native JDUTC API has a narrower contract. |
-| `SECONDS_PAST_J2000` | No WGC-shaped output-format/rounding contract in these helpers. |
-| `SPACECRAFT_CLOCK_STRING`, `SPACECRAFT_CLOCK_TICKS` | Separate type-1 native SCLK APIs and documented limits. |
-| `CUSTOM` | Arbitrary SPICE picture parsing/rendering is not provided. |
+| `CALENDAR`, `CALENDAR_YMD`, `CALENDAR_DOY` | Six-place calendar text. CALENDAR selects YMD. |
+| `WEEK_TOW`, `SECONDS_PAST_GPS0` | GPS week/TOW text or numeric seconds. Other systems fall back to YMD. |
+| `JULIAN` | Ten decimal places and a JD system label. GPS uses the TDB value with a GPS label. |
+| `SECONDS_PAST_J2000` | Six-place numeric display. GPS uses ET, TT and TDT use terrestrial seconds. |
+| `SPACECRAFT_CLOCK_STRING`, `SPACECRAFT_CLOCK_TICKS` | YMD fallback on these five systems. Use a type-1 kernel for actual spacecraft clock conversion. |
+| `CUSTOM` | Numeric picture, or YMD if the picture is absent. |
 
-The WGC server's observed handling of some inapplicable combinations differs
-from the published applicability table. See the captured requests rather
-than applying a guessed rejection policy.
+A picture can use `YYYY`, `MM`, `DD`, `DOY`, `HR`, `MN`, and a single
+`SC` with an optional decimal point and one to six `#` digits. Separators
+are space, `T`, hyphen, colon, slash and period. Years must be 1 through
+9999. For example, `YYYY-DOY/HR:MN:SC.###` truncates milliseconds. Add a
+trailing ` ::RND` to round at the precision of SC before calendar conversion.
+Other directives and named months return `UnsupportedPicture`.
+
+For UTC, WGC numeric and Julian displays subtract DELTET from ET. A
+positive leap second retains its fractional part. The separate SPK
+`et_to_spice_julian_utc` path deliberately holds formal JDUTC fixed there.
+Keep unrounded ET for calculations. The output dispatcher does not parse
+general WGC input strings or execute HTTP requests. The captured matrix
+and additional live responses establish finite coverage with kernel set 2.
+The server's kernel bytes were unavailable for independent verification.
 
 ### 6.1 Which TDB model should I use?
 
@@ -584,6 +592,12 @@ let tai = sclk.ticks_to_tai(ticks, &lsk)?;
 let ticks_from_tai = sclk.tai_to_ticks(tai, &lsk)?;
 ```
 
+- Use `SclkKernel::parse_native(text, id)` for strict native clock strings.
+  It checks field counts, selectors, moduli, offsets, coefficient sizes and
+  partition arrays. Verified metadata errors retain their SPICE short symbol.
+  Other failures retain the Rust time error. The legacy `parse` path still
+  permits numeric maps without partitions and supplies default offsets for
+  numeric operations. Native strings require explicit offsets.
 - Numeric scalar assignments may omit parentheses; single-element moduli,
   offsets and partition bounds also support this NAIF syntax.
 - `spacecraft_id` may be positive or negative; kernel variables are looked
@@ -832,6 +846,7 @@ pub fn gregorian_to_jdn(year: i32, month: u8, day: u8) -> i64;
 pub fn julian_to_jdn(year: i32, month: u8, day: u8) -> i64;
 pub fn jdn_to_gregorian(jdn: i64) -> (i32, u8, u8);
 pub fn jdn_to_julian(jdn: i64) -> (i32, u8, u8);
+pub fn checked_jdn_to_calendar(jdn: i64, cal: Calendar) -> Result<(i32, u8, u8), TimeError>;
 pub fn jdn_to_calendar(jdn: i64, cal: Calendar) -> (i32, u8, u8);
 pub fn calendar_to_jdn(year: i32, month: u8, day: u8, cal: Calendar)
     -> Result<i64, TimeError>;
@@ -1005,6 +1020,10 @@ pub fn tai_to_tt(epoch: Epoch, lsk: &LeapSecondTable) -> f64;
 pub fn tt_to_tai(tt: f64, lsk: &LeapSecondTable) -> Epoch;
 // In module `wgc_gps`:
 pub enum WgcGpsError { InvalidFormat, NonFinite }
+pub enum WgcOutput { Text(String), Number(f64) }
+pub enum WgcFormatError { UnsupportedFormat, UnsupportedPicture, Contract(ContractError) }
+pub fn format_output(et: NaifEt, system: WgcCalendarSystem, format: &str,
+    picture: Option<&str>, lsk: &LeapSecondTable) -> Result<WgcOutput, WgcFormatError>;
 pub enum WgcCalendarSystem { Utc, Tdb, Tt, Tdt, Gps }
 pub fn gps_seconds_to_week_tow(seconds: f64, lsk: &LeapSecondTable)
     -> Result<String, WgcGpsError>;
@@ -1088,6 +1107,7 @@ pub enum NativeSclkError { String(SclkStringError), Native(SclkStringError), Tim
 pub struct SclkKernel { /* private fields */ }
 
 impl SclkKernel {
+    pub fn parse_native(text: &str, spacecraft_id: i32) -> Result<Self, NativeSclkError>;
     pub fn parse(text: &str, spacecraft_id: i32) -> Result<Self, TimeError>;
     pub fn decode_native_sclk(&self, ticks: f64) -> Result<String, SclkStringError>;
     pub fn encode_native_sclk(&self, text: &str) -> Result<f64, SclkStringError>;
@@ -1144,6 +1164,7 @@ pub fn iso8601_with(dt: &UtcDateTime, options: &FormatOptions<'_>) -> String;
 pub fn spice_calendar(dt: &UtcDateTime, precision: usize) -> String;
 pub fn spice_calendar_with(dt: &UtcDateTime, options: &FormatOptions<'_>) -> String;
 pub fn etcal(et: f64, precision: usize) -> String;
+pub fn checked_jd_to_calendar(jd: f64) -> Result<(i32, u8, u8, u8, u8, f64), TimeError>;
 pub fn jd_to_calendar(jd: f64) -> (i32, u8, u8, u8, u8, f64);
 pub fn rfc3339(dt: &UtcDateTime, precision: usize) -> String;
 pub fn rfc3339_with(dt: &UtcDateTime, options: &FormatOptions<'_>) -> String;

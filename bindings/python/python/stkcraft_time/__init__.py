@@ -82,6 +82,13 @@ def et_to_wgc_gps_display_seconds(et,lsk):
     if not isinstance(lsk,LeapSecondTable): raise TypeError('LeapSecondTable required')
     return _call(_n.wgc_et_to_gps_display_seconds,_et(et),lsk._n)
 
+def format_wgc_output(et, system, format, lsk, picture=None):
+    """Return a WGC output cell as a string or a display-rounded float."""
+    if not isinstance(lsk, LeapSecondTable):
+        raise TypeError('LeapSecondTable required')
+    return _call(_n.wgc_output, _et(et), _text(system), _text(format), lsk._n,
+                 None if picture is None else _text(picture))
+
 def et_to_wgc_calendar_doy(et,system,lsk):
     if not isinstance(lsk,LeapSecondTable): raise TypeError('LeapSecondTable required')
     return _call(_n.wgc_calendar_doy,_et(et),_text(system),lsk._n)
@@ -389,6 +396,9 @@ class SclkKernel(_Immutable):
     def __init__(self,text,spacecraft_id): self._n=_call(_n.NativeSclk,_text(text),_int(spacecraft_id,32))
     @classmethod
     def parse(cls,text,spacecraft_id): return cls(text,spacecraft_id)
+    @classmethod
+    def parse_native(cls, text, spacecraft_id):
+        return cls._wrap(_call(_n.NativeSclk.parse_native, _text(text), _int(spacecraft_id, 32)))
     @classmethod
     def from_file(cls,path,spacecraft_id): return cls(Path(path).read_text(encoding='utf-8'),spacecraft_id)
     @property

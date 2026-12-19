@@ -30,8 +30,8 @@ systems and ten requested formats for the single UTC input
 `2000-01-01T12:00:00`, using server kernel set 2 and the custom picture
 `YYYY-DOY/HR:MN:SC.######`. It retains the request, output column metadata,
 and returned value for each combination. These observations do not establish
-behavior for other inputs or server versions; the generic output-format
-dispatcher remains outside the implemented API.
+behavior for other inputs or server versions. The output dispatcher now
+replays that matrix.
 `gps-signed-zero.json` and its derived TSV preserve the observed output
 binary64 sign of zero at ten near-zero inputs.
 These finite samples do not prove the complete grammar or formatting behavior.
@@ -67,3 +67,28 @@ samples, and the capture script records machine-specific paths.
 `SHA256SUMS.txt` covers every JSON, TSV, gzip and LSK data file in this directory.
 `python -m unittest discover -s tools/tests -p 'test_wgc_gps_input_reference.py'`
 checks those hashes and the TSV extraction from the retained WGC responses.
+
+## Output dispatcher and raw bodies
+
+On 2026-12-19 (Asia/Shanghai), `tools/capture_wgc_formats.py` submitted
+TIME_CONVERSION requests over verified HTTPS to the same WGC2 endpoint
+using kernel set 2. The JSONL files retain the exact UTF-8 request and
+creation, final status and result response bodies as strings. The two
+rejected week inputs have creation responses only. HTTP headers and
+intermediate polls are excluded. The test uses each original input string,
+since the service rounds even the input column in the returned rows.
+
+| File | Capture option | Requests | Successful cells |
+|---|---|---:|---:|
+| wgc-format.jsonl | default | 34 | 409 |
+| wgc-bounds.jsonl | `--boundaries` | 24 | 2,208 |
+| wgc-precision.jsonl | `--precision` | 13 | 174 |
+
+Pass `--output <new-file>` for each capture. Calculation IDs will differ.
+The original 50-combination matrix and all 2,791 additional cells are
+replayed by `cargo test --features mcp --test wgc_formats`. The tests
+compare string bytes and numeric binary64 bits. CUSTOM truncation, rounding
+at 0 through 6 decimal places, leap seconds, and the UTC Julian value at
+ET -1500000000.125 are covered. The tested rules describe display cells
+only. Arbitrary TIMOUT directives and general calendar input are outside
+this API.

@@ -120,8 +120,9 @@ cargo build --locked --no-default-features --target thumbv7em-none-eabi
   IERS-only/TableDriven LSK settings and uses native TTRANS historical
   convention, not SOFA historical UTC. Checked ET rejects non-finite input.
   Live and CSPICE sample limits are in `tests/reference/wgc-gps-input/README.md`.
-  Generic WGC request dispatch and arbitrary CUSTOM pictures remain outside
-  these helpers; do not infer format-combination errors from the API docs.
+  Use `format_output` for typed output cells, numeric CUSTOM pictures and
+  observed format fallbacks. See docs/API.md for coverage limits. Keep
+  WGC UTC Julian display separate from formal SPK JDUTC.
 - UT1 needs an EOP table: `EopTable::from_finals2000a(text)` and
   `convert::utc_to_ut1(&utc, Calendar, &lsk, &eop)`. Use
   `convert::ut1_minus_utc` for the leap-aware offset;
@@ -142,6 +143,7 @@ cargo build --locked --no-default-features --target thumbv7em-none-eabi
   `encode_native_sclk_with_context` to preserve parser history across calls.
   `SclkClock` uses discrete ET-to-string conversion for multiple partitions
   or a nonzero first start; a single zero-start partition uses the legacy path.
+  Use `SclkKernel::parse_native` for strict type-1 metadata errors.
   Use explicit `native_sclk_to_et`, `native_sclk_to_et_with_context`, and
   `native_et_to_sclk` to retain `NativeSclkError` categories and verified
   native range symbols. Non-finite decode returns the library guard

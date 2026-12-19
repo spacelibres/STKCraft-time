@@ -70,6 +70,10 @@ export class TimeContext extends Owned {
  wgcGpsSecondsToEt(seconds){if(typeof seconds!=='number')fail('Type','Expected number');return new NaifEt(h(this).wgc_gps_seconds_to_et(seconds));}
  gpsSecondsToWeekTow(seconds){if(typeof seconds!=='number')fail('Type','Expected number');return h(this).wgc_gps_seconds_to_week_tow(seconds);}
  etToWgcGpsDisplaySeconds(et){return h(this).wgc_et_to_gps_display_seconds(instance(et,NaifEt).seconds);}
+ formatWgcOutput(et,system,format,picture){
+   if(typeof system!=='string'||typeof format!=='string'||(picture!==undefined&&typeof picture!=='string'))fail('Type','Expected WGC system, format and optional picture strings');
+   return h(this).wgc_output(instance(et,NaifEt).seconds,system,format,picture);
+ }
  etToWgcCalendarDoy(et,system){return h(this).wgc_calendar_doy(instance(et,NaifEt).seconds,system);}
  etToWgcCalendarYmd(et,system){return h(this).wgc_calendar_ymd(instance(et,NaifEt).seconds,system);}
  toScale(epoch,scale){return h(this).to_number(h(instance(epoch,Epoch)),scale);}
@@ -89,6 +93,12 @@ export class SclkStringContext extends Owned {
  constructor(){super();ready();handles.set(this,new raw.RawSclkStringContext());Object.freeze(this);}
 }
 export class SclkKernel extends Owned {
+ static parseNative(text,spacecraftId){
+   ready();
+   if(text instanceof Uint8Array)text=new TextDecoder('utf-8',{fatal:true}).decode(text);
+   if(typeof text!=='string')fail('Type','Expected SCLK text');
+   return wrap(SclkKernel,raw.RawSclk.parse_native(text,integer(spacecraftId,-2147483648,2147483647)));
+ }
  constructor(text,spacecraftId){super();ready();if(text instanceof Uint8Array)text=new TextDecoder('utf-8',{fatal:true}).decode(text);handles.set(this,new raw.RawSclk(text,integer(spacecraftId,-2147483648,2147483647)));Object.freeze(this);}
  get metadata(){const m=JSON.parse(h(this).metadata());m.moduli=m.moduli.map(BigInt);m.offsets=m.offsets.map(BigInt);return m;}
  encodeNativeSclk(text){if(typeof text!=='string')fail('Type','Expected string');return h(this).encode_native(text);}

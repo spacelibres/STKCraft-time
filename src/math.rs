@@ -49,11 +49,8 @@ pub(crate) fn ln(x: f64) -> f64 {
 }
 
 pub(crate) fn abs(x: f64) -> f64 {
-    if x < 0.0 {
-        -x
-    } else {
-        x
-    }
+    // Clear the sign bit even for negative zero on the no_std MSRV.
+    f64::from_bits(x.to_bits() & !(1_u64 << 63))
 }
 
 pub(crate) fn to_radians(degrees: f64) -> f64 {

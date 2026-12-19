@@ -94,6 +94,7 @@ fn tools_list_contains_the_documented_tools() {
         "wgc_et_to_gps_seconds",
         "wgc_gps_seconds_to_week_tow",
         "wgc_et_to_calendar",
+        "wgc_format_output",
         "utc_to_ut1",
         "sclk_to_et",
         "format_utc",
@@ -664,4 +665,82 @@ fn mcp_native_clock_handles_finite_et_with_indeterminate_ticks() {
             assert!(value["fields"].is_null());
         }
     }
+}
+
+#[test]
+fn wgc_formats_keep_json_cell_types_and_report_invalid_inputs() {
+    let call = |name: &str, arguments: Value| {
+        request(
+            json!({"jsonrpc":"2.0","id":99,"method":"tools/call","params":{"name":name,"arguments":arguments}}),
+        )
+    };
+    for (args, expected) in [
+        (
+            json!({"et":0.0078125,"system":"TDB","format":"SECONDS_PAST_J2000"}),
+            json!(0.007813),
+        ),
+        (
+            json!({"et":0.0078125,"system":"TDB","format":"CUSTOM","picture":"SC.######"}),
+            json!("00.007812"),
+        ),
+        (
+            json!({"et":0.0078125,"system":"TDB","format":"CUSTOM","picture":"SC.###### ::RND"}),
+            json!("00.007813"),
+        ),
+        (
+            json!({"et":0.0,"system":"TDB","format":"WEEK_TOW"}),
+            json!("2000-01-01 12:00:00.000000 TDB"),
+        ),
+        (
+            json!({"et":0.0,"system":"TT","format":"CUSTOM"}),
+            json!("2000-01-01 12:00:00.000073 TT"),
+        ),
+    ] {
+        let result = call("wgc_format_output", args);
+        let cell: Value =
+            serde_json::from_str(result["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(cell["value"], expected);
+    }
+    for (name, args) in [
+        (
+            "wgc_format_output",
+            json!({"et":0.0,"system":"UTC","format":"UNSUPPORTED"}),
+        ),
+        (
+            "wgc_format_output",
+            json!({"et":0.0,"system":"UTC","format":"CUSTOM","picture":false}),
+        ),
+        (
+            "wgc_format_output",
+            json!({"et":0.0,"system":"UTC","format":"CUSTOM","picture":"SC.#######"}),
+        ),
+        ("gps_to_tai", json!({"gps_seconds":1e100})),
+        ("et_to_utc", json!({"et":1e100})),
+        ("delta_at", json!({"jdn":i64::MAX})),
+        ("lsk_info", json!({"lsk_path":42})),
+        (
+            "format_utc",
+            json!({"year":2026,"month":2,"day":30,"hour":0,"minute":0,"second":0}),
+        ),
+        (
+            "format_utc",
+            json!({"year":2026,"month":2,"day":28,"hour":23,"minute":59,"second":60}),
+        ),
+    ] {
+        let result = call(name, args);
+        assert_eq!(result["result"]["isError"], true, "{result}");
+        assert_ne!(result["result"]["content"][0]["text"], "tool panicked");
+    }
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/reference/sclk-partition/nan-finite-et/single-missing-delimiter.tsc"
+    );
+    let result = call(
+        "et_to_sclk",
+        json!({"sclk_path":path,"spacecraft_id":-777,"et":0,"native":true}),
+    );
+    assert_eq!(
+        result["result"]["content"][0]["text"],
+        "SPICE(KERNELVARNOTFOUND)"
+    );
 }

@@ -217,38 +217,45 @@
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
-    "core": "calendar::jdn_to_calendar",
+    "core": "calendar::checked_jdn_to_calendar",
     "python": "jdn_to_calendar",
     "status": "wrapped",
     "source": "src/calendar.rs:110",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
+    "core": "calendar::jdn_to_calendar",
+    "python": "jdn_to_calendar",
+    "status": "wrapped",
+    "source": "src/calendar.rs:119",
+    "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
+  },
+  {
     "core": "calendar::calendar_to_jdn",
     "python": "calendar_to_jdn",
     "status": "wrapped",
-    "source": "src/calendar.rs:125",
+    "source": "src/calendar.rs:134",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "calendar::calendar_to_jd",
     "python": "calendar_to_jd",
     "status": "wrapped",
-    "source": "src/calendar.rs:153",
+    "source": "src/calendar.rs:162",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "calendar::jd_to_mjd",
     "python": "jd_to_mjd",
     "status": "wrapped",
-    "source": "src/calendar.rs:173",
+    "source": "src/calendar.rs:182",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "calendar::mjd_to_jd",
     "python": "mjd_to_jd",
     "status": "wrapped",
-    "source": "src/calendar.rs:179",
+    "source": "src/calendar.rs:188",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
@@ -493,91 +500,91 @@
     "core": "convert::tai_to_et",
     "python": "compat.tai_to_et",
     "status": "wrapped",
-    "source": "src/convert.rs:254",
+    "source": "src/convert.rs:258",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "convert::et_to_tai",
     "python": "compat.et_to_tai",
     "status": "wrapped",
-    "source": "src/convert.rs:273",
+    "source": "src/convert.rs:277",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "convert::tai_to_tt",
     "python": "compat.tai_to_tt",
     "status": "wrapped",
-    "source": "src/convert.rs:281",
+    "source": "src/convert.rs:289",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "convert::tt_to_tai",
     "python": "compat.tt_to_tai",
     "status": "wrapped",
-    "source": "src/convert.rs:286",
+    "source": "src/convert.rs:294",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "convert::tai_to_gps",
     "python": "compat.tai_to_gps",
     "status": "wrapped",
-    "source": "src/convert.rs:291",
+    "source": "src/convert.rs:299",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "convert::gps_to_tai",
     "python": "compat.gps_to_tai",
     "status": "wrapped",
-    "source": "src/convert.rs:296",
+    "source": "src/convert.rs:304",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "convert::utc_to_et",
     "python": "compat.utc_to_et",
     "status": "wrapped",
-    "source": "src/convert.rs:301",
+    "source": "src/convert.rs:309",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "convert::et_to_utc",
     "python": "compat.et_to_utc",
     "status": "wrapped",
-    "source": "src/convert.rs:310",
+    "source": "src/convert.rs:323",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "convert::ut1_minus_utc",
     "python": "compat.ut1_minus_utc",
     "status": "wrapped",
-    "source": "src/convert.rs:366",
+    "source": "src/convert.rs:385",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "convert::tai_to_ut1",
     "python": "compat.tai_to_ut1",
     "status": "wrapped",
-    "source": "src/convert.rs:428",
+    "source": "src/convert.rs:452",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "convert::ut1_to_tai",
     "python": "compat.ut1_to_tai",
     "status": "wrapped",
-    "source": "src/convert.rs:439",
+    "source": "src/convert.rs:463",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "convert::utc_to_ut1",
     "python": "compat.utc_to_ut1",
     "status": "wrapped",
-    "source": "src/convert.rs:527",
+    "source": "src/convert.rs:552",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "convert::ut1_to_utc",
     "python": "compat.ut1_to_utc",
     "status": "wrapped",
-    "source": "src/convert.rs:538",
+    "source": "src/convert.rs:563",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
@@ -906,28 +913,28 @@
     "core": "eop::EopTable::range",
     "python": "EopTable.range",
     "status": "wrapped",
-    "source": "src/eop.rs:249",
+    "source": "src/eop.rs:254",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "eop::EopTable::samples",
     "python": "EopTable.samples",
     "status": "wrapped",
-    "source": "src/eop.rs:257",
+    "source": "src/eop.rs:262",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "eop::EopTable::len",
     "python": "EopTable.__len__",
     "status": "wrapped",
-    "source": "src/eop.rs:262",
+    "source": "src/eop.rs:267",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "eop::EopTable::is_empty",
     "python": "EopTable.is_empty",
     "status": "wrapped",
-    "source": "src/eop.rs:270",
+    "source": "src/eop.rs:275",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
@@ -1099,80 +1106,87 @@
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
+    "core": "format::checked_jd_to_calendar",
+    "python": "jd_to_calendar",
+    "status": "wrapped",
+    "source": "src/format.rs:183",
+    "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
+  },
+  {
     "core": "format::jd_to_calendar",
     "python": "jd_to_calendar",
     "status": "wrapped",
-    "source": "src/format.rs:174",
+    "source": "src/format.rs:194",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "format::rfc3339",
     "python": "rfc3339",
     "status": "wrapped",
-    "source": "src/format.rs:198",
+    "source": "src/format.rs:218",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "format::rfc3339_with",
     "python": "rfc3339_with",
     "status": "wrapped",
-    "source": "src/format.rs:203",
+    "source": "src/format.rs:223",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "format::rfc2822",
     "python": "rfc2822",
     "status": "wrapped",
-    "source": "src/format.rs:218",
+    "source": "src/format.rs:238",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "format::Format",
     "python": "Format",
     "status": "wrapped",
-    "source": "src/format.rs:233",
+    "source": "src/format.rs:253",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "format::Format::parse",
     "python": "Format.parse",
     "status": "wrapped",
-    "source": "src/format.rs:263",
+    "source": "src/format.rs:283",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "format::Formatter",
     "python": "Formatter",
     "status": "wrapped",
-    "source": "src/format.rs:310",
+    "source": "src/format.rs:330",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "format::Formatter::new",
     "python": "Formatter",
     "status": "wrapped",
-    "source": "src/format.rs:318",
+    "source": "src/format.rs:338",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "format::Formatter::with_options",
     "python": "Formatter.with_options",
     "status": "wrapped",
-    "source": "src/format.rs:327",
+    "source": "src/format.rs:347",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "format::strftime",
     "python": "strftime",
     "status": "wrapped",
-    "source": "src/format.rs:378",
+    "source": "src/format.rs:398",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "format::strftime_with",
     "python": "strftime_with",
     "status": "wrapped",
-    "source": "src/format.rs:384",
+    "source": "src/format.rs:404",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
@@ -1284,84 +1298,84 @@
     "core": "leap::LeapSecondTable::with_constants",
     "python": "LeapSecondTable.with_constants",
     "status": "wrapped",
-    "source": "src/leap.rs:143",
+    "source": "src/leap.rs:145",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "leap::LeapSecondTable::builtin",
     "python": "LeapSecondTable.builtin",
     "status": "wrapped",
-    "source": "src/leap.rs:158",
+    "source": "src/leap.rs:160",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "leap::LeapSecondTable::from_lsk",
     "python": "LeapSecondTable.from_lsk",
     "status": "wrapped",
-    "source": "src/leap.rs:169",
+    "source": "src/leap.rs:171",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "leap::LeapSecondTable::with_source",
     "python": "LeapSecondTable.with_source",
     "status": "wrapped",
-    "source": "src/leap.rs:174",
+    "source": "src/leap.rs:176",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "leap::LeapSecondTable::source",
     "python": "LeapSecondTable.source",
     "status": "wrapped",
-    "source": "src/leap.rs:180",
+    "source": "src/leap.rs:182",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "leap::LeapSecondTable::with_policy",
     "python": "LeapSecondTable.with_policy",
     "status": "wrapped",
-    "source": "src/leap.rs:185",
+    "source": "src/leap.rs:187",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "leap::LeapSecondTable::policy",
     "python": "LeapSecondTable.policy",
     "status": "wrapped",
-    "source": "src/leap.rs:191",
+    "source": "src/leap.rs:193",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "leap::LeapSecondTable::delta_at_f64",
     "python": "LeapSecondTable.delta_at_f64",
     "status": "wrapped",
-    "source": "src/leap.rs:198",
+    "source": "src/leap.rs:200",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "leap::LeapSecondTable::entries",
     "python": "LeapSecondTable.entries",
     "status": "wrapped",
-    "source": "src/leap.rs:215",
+    "source": "src/leap.rs:217",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "leap::LeapSecondTable::coverage",
     "python": "LeapSecondTable.coverage",
     "status": "wrapped",
-    "source": "src/leap.rs:234",
+    "source": "src/leap.rs:236",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "leap::LeapSecondTable::delta_at_for_jdn",
     "python": "LeapSecondTable.delta_at_for_jdn",
     "status": "wrapped",
-    "source": "src/leap.rs:279",
+    "source": "src/leap.rs:281",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "leap::sofa_delta_at",
     "python": "sofa_delta_at",
     "status": "wrapped",
-    "source": "src/leap.rs:319",
+    "source": "src/leap.rs:321",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
@@ -1382,21 +1396,21 @@
     "core": "mcp::run_stdio",
     "python": null,
     "status": "unavailable",
-    "source": "src/mcp.rs:32",
+    "source": "src/mcp.rs:31",
     "reason": "MCP is an optional stdio transport, not a scientific binding capability."
   },
   {
     "core": "mcp::handle_message",
     "python": null,
     "status": "unavailable",
-    "source": "src/mcp.rs:55",
+    "source": "src/mcp.rs:104",
     "reason": "MCP is an optional stdio transport, not a scientific binding capability."
   },
   {
     "core": "mcp::handle_message_with_sclk_context",
     "python": null,
     "status": "unavailable",
-    "source": "src/mcp.rs:60",
+    "source": "src/mcp.rs:109",
     "reason": "MCP is an optional stdio transport, not a scientific binding capability."
   },
   {
@@ -1445,203 +1459,210 @@
     "core": "sclk::SclkKernel::decode_native_sclk",
     "python": "SclkKernel.decode_native_sclk",
     "status": "wrapped",
-    "source": "src/sclk.rs:124",
+    "source": "src/sclk.rs:125",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::encode_native_sclk",
     "python": "SclkKernel.encode_native_sclk",
     "status": "wrapped",
-    "source": "src/sclk.rs:202",
+    "source": "src/sclk.rs:203",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::encode_native_sclk_with_context",
     "python": "SclkKernel.encode_native_sclk_with_context",
     "status": "wrapped",
-    "source": "src/sclk.rs:207",
+    "source": "src/sclk.rs:208",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::parse",
     "python": "SclkKernel.parse",
     "status": "wrapped",
-    "source": "src/sclk.rs:364",
+    "source": "src/sclk.rs:368",
+    "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
+  },
+  {
+    "core": "sclk::SclkKernel::parse_native",
+    "python": "SclkKernel.parse_native",
+    "status": "wrapped",
+    "source": "src/sclk.rs:380",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::spacecraft_id",
     "python": "SclkKernel.spacecraft_id",
     "status": "wrapped",
-    "source": "src/sclk.rs:497",
+    "source": "src/sclk.rs:564",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::data_type",
     "python": "SclkKernel.data_type",
     "status": "wrapped",
-    "source": "src/sclk.rs:502",
+    "source": "src/sclk.rs:569",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::time_system",
     "python": "SclkKernel.time_system",
     "status": "wrapped",
-    "source": "src/sclk.rs:507",
+    "source": "src/sclk.rs:574",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::n_fields",
     "python": "SclkKernel.n_fields",
     "status": "wrapped",
-    "source": "src/sclk.rs:512",
+    "source": "src/sclk.rs:579",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::moduli",
     "python": "SclkKernel.moduli",
     "status": "wrapped",
-    "source": "src/sclk.rs:517",
+    "source": "src/sclk.rs:584",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::offsets",
     "python": "SclkKernel.offsets",
     "status": "wrapped",
-    "source": "src/sclk.rs:522",
+    "source": "src/sclk.rs:589",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::coefficients",
     "python": "SclkKernel.coefficients",
     "status": "wrapped",
-    "source": "src/sclk.rs:527",
+    "source": "src/sclk.rs:594",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::partitions",
     "python": "SclkKernel.partitions",
     "status": "wrapped",
-    "source": "src/sclk.rs:532",
+    "source": "src/sclk.rs:599",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::ticks_per_msb",
     "python": "SclkKernel.ticks_per_msb",
     "status": "wrapped",
-    "source": "src/sclk.rs:537",
+    "source": "src/sclk.rs:604",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::ticks_from_fields",
     "python": "SclkKernel.ticks_from_fields",
     "status": "wrapped",
-    "source": "src/sclk.rs:546",
+    "source": "src/sclk.rs:613",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::fields_from_ticks",
     "python": "SclkKernel.fields_from_ticks",
     "status": "wrapped",
-    "source": "src/sclk.rs:577",
+    "source": "src/sclk.rs:644",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::parallel_seconds",
     "python": "SclkKernel.parallel_seconds",
     "status": "wrapped",
-    "source": "src/sclk.rs:605",
+    "source": "src/sclk.rs:679",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::ticks_from_parallel",
     "python": "SclkKernel.ticks_from_parallel",
     "status": "wrapped",
-    "source": "src/sclk.rs:615",
+    "source": "src/sclk.rs:689",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::ticks_to_et",
     "python": "SclkKernel.ticks_to_et",
     "status": "wrapped",
-    "source": "src/sclk.rs:630",
+    "source": "src/sclk.rs:704",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::et_to_ticks",
     "python": "SclkKernel.et_to_ticks",
     "status": "wrapped",
-    "source": "src/sclk.rs:659",
+    "source": "src/sclk.rs:733",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::ticks_to_tai",
     "python": "SclkKernel.ticks_to_tai",
     "status": "wrapped",
-    "source": "src/sclk.rs:670",
+    "source": "src/sclk.rs:744",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::tai_to_ticks",
     "python": "SclkKernel.tai_to_ticks",
     "status": "wrapped",
-    "source": "src/sclk.rs:709",
+    "source": "src/sclk.rs:781",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::parse_string",
     "python": "SclkKernel.parse_string",
     "status": "wrapped",
-    "source": "src/sclk.rs:718",
+    "source": "src/sclk.rs:790",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkKernel::format_string",
     "python": "SclkKernel.format_string",
     "status": "wrapped",
-    "source": "src/sclk.rs:735",
+    "source": "src/sclk.rs:807",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkClock",
     "python": "SclkClock",
     "status": "wrapped",
-    "source": "src/sclk.rs:972",
+    "source": "src/sclk.rs:1044",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::NativeSclkError",
     "python": "TimeError",
     "status": "wrapped",
-    "source": "src/sclk.rs:985",
+    "source": "src/sclk.rs:1057",
     "reason": "Native string and verified range symbols use SclkStringError; other time errors use TimeError."
   },
   {
     "core": "sclk::SclkClock::native_sclk_to_et",
     "python": "SclkClock.native_sclk_to_et",
     "status": "wrapped",
-    "source": "src/sclk.rs:1011",
+    "source": "src/sclk.rs:1083",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkClock::native_sclk_to_et_with_context",
     "python": "SclkClock.native_sclk_to_et_with_context",
     "status": "wrapped",
-    "source": "src/sclk.rs:1019",
+    "source": "src/sclk.rs:1091",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkClock::native_et_to_sclk",
     "python": "SclkClock.native_et_to_sclk",
     "status": "wrapped",
-    "source": "src/sclk.rs:1037",
+    "source": "src/sclk.rs:1109",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "sclk::SclkMap",
     "python": "SclkClock",
     "status": "protocol",
-    "source": "src/sclk.rs:1121",
+    "source": "src/sclk.rs:1201",
     "reason": "Owned SclkClock represents SclkMap; Python structural methods replace Rust trait/lifetimes."
   },
   {
@@ -1694,73 +1715,94 @@
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
+    "core": "wgc_gps::WgcOutput",
+    "python": "format_wgc_output",
+    "status": "wrapped",
+    "source": "src/wgc_gps/output.rs:16",
+    "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
+  },
+  {
+    "core": "wgc_gps::WgcFormatError",
+    "python": "TimeError",
+    "status": "wrapped",
+    "source": "src/wgc_gps/output.rs:26",
+    "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
+  },
+  {
+    "core": "wgc_gps::format_output",
+    "python": "format_wgc_output",
+    "status": "wrapped",
+    "source": "src/wgc_gps/output.rs:65",
+    "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
+  },
+  {
     "core": "wgc_gps::WgcGpsError",
     "python": "WgcGpsError",
     "status": "wrapped",
-    "source": "src/wgc_gps.rs:12",
+    "source": "src/wgc_gps.rs:15",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "wgc_gps::WgcCalendarSystem",
     "python": "WgcCalendarSystem",
     "status": "wrapped",
-    "source": "src/wgc_gps.rs:33",
+    "source": "src/wgc_gps.rs:36",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "wgc_gps::parse_week_tow",
     "python": "parse_wgc_week_tow",
     "status": "wrapped",
-    "source": "src/wgc_gps.rs:53",
+    "source": "src/wgc_gps.rs:56",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "wgc_gps::gps_seconds_to_et",
     "python": "wgc_gps_seconds_to_et",
     "status": "wrapped",
-    "source": "src/wgc_gps.rs:114",
+    "source": "src/wgc_gps.rs:117",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "wgc_gps::week_tow_to_et",
     "python": "wgc_week_tow_to_et",
     "status": "wrapped",
-    "source": "src/wgc_gps.rs:129",
+    "source": "src/wgc_gps.rs:132",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "wgc_gps::et_to_gps_display_seconds",
     "python": "et_to_wgc_gps_display_seconds",
     "status": "wrapped",
-    "source": "src/wgc_gps.rs:141",
+    "source": "src/wgc_gps.rs:144",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "wgc_gps::et_to_utc_calendar_doy",
     "python": "et_to_wgc_calendar_doy",
     "status": "wrapped",
-    "source": "src/wgc_gps.rs:188",
+    "source": "src/wgc_gps.rs:210",
     "reason": "Select UTC explicitly in the shared Python day-of-year formatter."
   },
   {
     "core": "wgc_gps::et_to_calendar_doy",
     "python": "et_to_wgc_calendar_doy",
     "status": "wrapped",
-    "source": "src/wgc_gps.rs:237",
+    "source": "src/wgc_gps.rs:253",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "wgc_gps::et_to_calendar_ymd",
     "python": "et_to_wgc_calendar_ymd",
     "status": "wrapped",
-    "source": "src/wgc_gps.rs:250",
+    "source": "src/wgc_gps.rs:266",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   },
   {
     "core": "wgc_gps::gps_seconds_to_week_tow",
     "python": "gps_seconds_to_week_tow",
     "status": "wrapped",
-    "source": "src/wgc_gps.rs:510",
+    "source": "src/wgc_gps.rs:587",
     "reason": "Direct core delegation; integer narrowing and finite checks occur at the boundary."
   }
 ]

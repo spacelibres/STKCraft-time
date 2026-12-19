@@ -57,3 +57,15 @@ These are finite observations, not an exhaustive or live-WGC claim.
 `overflow-rate.tsc` synthetic clock. A finite clock string can produce an
 infinite native ET. Reproduce the observation outside the reference directory
 with `python tools/capture_sclk_overflow.py --output <path>`.
+
+## Strict type-1 pool checks
+
+`pool.tsv` records 24 single-variable changes to the reset fixture, each
+queried with SCENCD, SCDECD, SCS2E and SCE2S at two epochs. An empty
+replacement removes the variable. The file contains 120 exact observations.
+`pool.json` records hashes from Windows x86-64 with SpiceyPy 8.3.0.
+Run `python tools/check_sclk_native.py` to compare the installed N0067
+library with those observations and the MRO native and ET corpora.
+Use `--capture <new-directory>` for an independent capture. The CI jobs
+print the library hashes for each platform. This covers numeric assignments
+in the tested type-1 kernels, without emulating the entire kernel pool.

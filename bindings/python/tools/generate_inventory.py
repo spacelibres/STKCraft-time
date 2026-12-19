@@ -15,6 +15,7 @@ for p in sorted((ROOT/'src').rglob('*.rs')):
   if found:
    kind,name=found.groups(); module='::'.join(p.relative_to(ROOT/'src').with_suffix('').parts)
    if module=='contract::naif_utc':module='contract'
+   if module=='wgc_gps::output':module='wgc_gps'
    core=f'{module}::'+(owner+'::' if kind in ('fn','const') and owner else '')+name
    if module=='mcp':target=None;status='unavailable';reason='MCP is an optional stdio transport, not a scientific binding capability.'
    elif kind=='trait':target='SclkClock';status='protocol';reason='Owned SclkClock represents SclkMap; Python structural methods replace Rust trait/lifetimes.'
@@ -24,8 +25,11 @@ for p in sorted((ROOT/'src').rglob('*.rs')):
      target=ALIASES.get((owner,name),owner+'.'+name)
      if name in ('checked_from_parts','checked_from_tai_seconds','checked_from_seconds_f64','checked_from_seconds','checked_from_nanoseconds'):reason='Checked core constructor; raises instead of returning Rust Option.'
     elif module=='lsk':target='LeapSecondTable.from_lsk' if name=='parse_lsk' else 'LeapSecondTable.builtin'
+    elif module in ('calendar','format') and name in ('checked_jdn_to_calendar','checked_jd_to_calendar'):
+     target=name.removeprefix('checked_')
     elif module=='wgc_gps':
-     target={'parse_week_tow':'parse_wgc_week_tow','gps_seconds_to_et':'wgc_gps_seconds_to_et',
+     target={'format_output':'format_wgc_output','WgcFormatError':'TimeError','WgcOutput':'format_wgc_output',
+             'parse_week_tow':'parse_wgc_week_tow','gps_seconds_to_et':'wgc_gps_seconds_to_et',
              'week_tow_to_et':'wgc_week_tow_to_et','et_to_gps_display_seconds':'et_to_wgc_gps_display_seconds',
              'et_to_calendar_doy':'et_to_wgc_calendar_doy','et_to_calendar_ymd':'et_to_wgc_calendar_ymd',
              'et_to_utc_calendar_doy':'et_to_wgc_calendar_doy'}.get(name,name)

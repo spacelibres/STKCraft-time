@@ -4,8 +4,11 @@
 //! and six-decimal display. They are not exact integer epoch representations.
 
 use crate::{naif, LeapSecondTable};
+
+mod output;
 use alloc::format;
 use alloc::string::String;
+pub use output::{format_output, WgcFormatError, WgcOutput};
 
 /// An invalid value for a WebGeocalc GPS formatting operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,7 +145,7 @@ pub fn et_to_gps_display_seconds(
     et: crate::contract::NaifEt,
     lsk: &LeapSecondTable,
 ) -> Result<f64, WgcGpsError> {
-    let seconds = (crate::naif::et_to_tt(et.seconds(), lsk) - lsk.delta_t_a) + 630_763_181.0;
+    let seconds = gps_at_et(et.seconds(), lsk);
     if !seconds.is_finite() {
         return Err(WgcGpsError::NonFinite);
     }
@@ -150,32 +153,51 @@ pub fn et_to_gps_display_seconds(
 }
 
 fn round_display_six(value: f64) -> Result<f64, WgcGpsError> {
-    let negative = value.is_sign_negative();
-    let magnitude = f64::from_bits(value.to_bits() & !(1_u64 << 63));
-    let decimal = format!("{magnitude}");
-    let Some((whole, fraction)) = decimal.split_once('.') else {
-        return Ok(value);
-    };
-    let mut whole = whole.parse::<u64>().map_err(|_| WgcGpsError::NonFinite)?;
-    let digits = fraction.as_bytes();
-    let mut micros = 0_u32;
-    for index in 0..6 {
-        micros = micros * 10
-            + digits
-                .get(index)
-                .map_or(0, |digit| u32::from(*digit - b'0'));
-    }
-    if digits.get(6).is_some_and(|digit| *digit >= b'5') {
-        micros += 1;
-    }
-    if micros == 1_000_000 {
-        whole += 1;
-        micros = 0;
-    }
-    let sign = if negative { "-" } else { "" };
-    format!("{sign}{whole}.{micros:06}")
+    fixed_decimal(value, 6)
         .parse()
         .map_err(|_| WgcGpsError::NonFinite)
+}
+
+// Round the shortest decimal half away from zero, retaining negative zero.
+// WGC uses this rule for six-place numeric cells and ten-place Julian days.
+fn fixed_decimal(value: f64, places: usize) -> String {
+    let decimal = format!("{}", crate::math::abs(value));
+    let (whole, fraction) = decimal.split_once('.').unwrap_or((&decimal, ""));
+    let mut digits = String::from(whole);
+    digits.push_str(fraction);
+    let end = whole.len() + places;
+    let carry = digits
+        .as_bytes()
+        .get(end)
+        .is_some_and(|digit| *digit >= b'5');
+    digits.truncate(end);
+    while digits.len() < end {
+        digits.push('0');
+    }
+    if carry {
+        let mut zeros = 0;
+        loop {
+            match digits.pop() {
+                Some('9') => zeros += 1,
+                Some(c) => {
+                    digits.push(char::from(c as u8 + 1));
+                    break;
+                }
+                None => {
+                    digits.push('1');
+                    break;
+                }
+            }
+        }
+        for _ in 0..zeros {
+            digits.push('0');
+        }
+    }
+    digits.insert(digits.len() - places, '.');
+    if value.is_sign_negative() {
+        digits.insert(0, '-');
+    }
+    digits
 }
 
 /// Format a checked ET value as a six-decimal WGC UTC day-of-year string.
@@ -192,21 +214,17 @@ pub fn et_to_utc_calendar_doy(
     et_to_calendar_impl(et, WgcCalendarSystem::Utc, lsk, false)
 }
 
-fn et_to_utc_calendar_impl(
+fn utc_fields(
     et: crate::contract::NaifEt,
     lsk: &LeapSecondTable,
-    ymd: bool,
-) -> Result<String, crate::contract::ContractError> {
+    shift: f64,
+) -> Result<CalendarFields, crate::contract::ContractError> {
     use crate::contract::ContractError;
     use crate::leap::{LeapSecondPolicy, LeapSecondSource};
     if lsk.source() != LeapSecondSource::IersOnly || lsk.policy() != LeapSecondPolicy::TableDriven {
         return Err(ContractError::NaifKernelModelRequired);
     }
-    let mut factor = 1.0;
-    for _ in 0..6 {
-        factor *= 0.1;
-    }
-    let tdt = crate::naif::et_to_tt(et.seconds(), lsk) + 0.5 * factor;
+    let tdt = crate::naif::et_to_tt(et.seconds(), lsk) + shift;
     let (day, seconds) = crate::naif::utc::day_seconds_from_tdt(
         tdt,
         lsk.entries(),
@@ -220,12 +238,10 @@ fn et_to_utc_calendar_impl(
         lsk.entries(),
         lsk.delta_t_a,
     )?;
-    Ok(calendar_string(
+    Ok(calendar_fields(
         day,
         seconds,
         (tdt - previous).clamp(0.0, 1.0),
-        "UTC",
-        ymd,
     ))
 }
 
@@ -261,25 +277,83 @@ fn et_to_calendar_impl(
     lsk: &LeapSecondTable,
     ymd: bool,
 ) -> Result<String, crate::contract::ContractError> {
-    use crate::contract::ContractError;
-    if system == WgcCalendarSystem::Utc {
-        return et_to_utc_calendar_impl(et, lsk, ymd);
+    let fields = fields_at(et, system, lsk, rounding_shift(6))?;
+    let CalendarFields {
+        year,
+        month,
+        date,
+        doy,
+        hour,
+        minute,
+        second,
+        micro,
+    } = fields;
+    let year_text = if year <= 0 {
+        format!("{} BC", 1_i64 - i64::from(year))
+    } else if year < 1000 {
+        format!("{year} AD")
+    } else {
+        format!("{year}")
+    };
+    let date_text = if ymd {
+        format!("{year_text}-{month:02}-{date:02} ")
+    } else {
+        format!("{year_text}-{doy:03}/")
+    };
+    Ok(format!(
+        "{date_text}{hour:02}:{minute:02}:{second:02}.{micro:06} {}",
+        system.label()
+    ))
+}
+
+impl core::str::FromStr for WgcCalendarSystem {
+    type Err = &'static str;
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "UTC" => Ok(Self::Utc),
+            "TDB" => Ok(Self::Tdb),
+            "TT" => Ok(Self::Tt),
+            "TDT" => Ok(Self::Tdt),
+            "GPS" => Ok(Self::Gps),
+            _ => Err("invalid WGC calendar system"),
+        }
     }
+}
+
+impl WgcCalendarSystem {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Utc => "UTC",
+            Self::Tdb => "TDB",
+            Self::Tt => "TT",
+            Self::Tdt => "TDT",
+            Self::Gps => "GPS",
+        }
+    }
+}
+
+fn rounding_shift(places: usize) -> f64 {
     let mut factor = 1.0;
-    for _ in 0..6 {
+    for _ in 0..places {
         factor *= 0.1;
     }
-    let (seconds, label) = match system {
-        WgcCalendarSystem::Tdb => (et.seconds(), "TDB"),
-        WgcCalendarSystem::Tt => (crate::naif::et_to_tt(et.seconds(), lsk), "TT"),
-        WgcCalendarSystem::Tdt => (crate::naif::et_to_tt(et.seconds(), lsk), "TDT"),
-        WgcCalendarSystem::Gps => (
-            crate::naif::et_to_tt(et.seconds(), lsk) - lsk.delta_t_a - 19.0,
-            "GPS",
-        ),
-        WgcCalendarSystem::Utc => unreachable!(),
+    0.5 * factor
+}
+
+fn fields_at(
+    et: crate::contract::NaifEt,
+    system: WgcCalendarSystem,
+    lsk: &LeapSecondTable,
+    shift: f64,
+) -> Result<CalendarFields, crate::contract::ContractError> {
+    use crate::contract::ContractError;
+    let seconds = match system {
+        WgcCalendarSystem::Utc => return utc_fields(et, lsk, shift),
+        WgcCalendarSystem::Tdb => et.seconds(),
+        WgcCalendarSystem::Tt | WgcCalendarSystem::Tdt => naif::et_to_tt(et.seconds(), lsk),
+        WgcCalendarSystem::Gps => naif::et_to_tt(et.seconds(), lsk) - lsk.delta_t_a - 19.0,
     };
-    let rounded = seconds + 0.5 * factor;
+    let rounded = seconds + shift;
     let shifted = rounded + 43_200.0;
     if !shifted.is_finite() {
         return Err(ContractError::NonFinite);
@@ -302,12 +376,10 @@ fn et_to_calendar_impl(
     let (hour, minute, second) = calendar_time_parts(remainder);
     let reconstructed_seconds = hour * 3_600.0 + minute * 60.0 + second;
     let previous = days * 86_400.0 - 43_200.0 + reconstructed_seconds;
-    Ok(calendar_string(
+    Ok(calendar_fields(
         day,
         remainder,
         (rounded - previous).clamp(0.0, 1.0),
-        label,
-        ymd,
     ))
 }
 
@@ -321,7 +393,18 @@ fn calendar_time_parts(seconds: f64) -> (f64, f64, f64) {
     (hour, minute, second)
 }
 
-fn calendar_string(day: i32, seconds: f64, correction: f64, label: &str, ymd: bool) -> String {
+struct CalendarFields {
+    year: i32,
+    month: u8,
+    date: u8,
+    doy: i64,
+    hour: u32,
+    minute: u32,
+    second: u32,
+    micro: u32,
+}
+
+fn calendar_fields(day: i32, seconds: f64, correction: f64) -> CalendarFields {
     let jdn = i64::from(day) - 730_119 + crate::calendar::J2000_JDN;
     let (year, month, date) = crate::calendar::jdn_to_gregorian(jdn);
     let doy = jdn - crate::calendar::gregorian_to_jdn(year, 1, 1) + 1;
@@ -329,22 +412,16 @@ fn calendar_string(day: i32, seconds: f64, correction: f64, label: &str, ymd: bo
     let second = second + correction;
     let whole = crate::math::floor(second);
     let micro = crate::math::floor((second - whole) * 1_000_000.0) as u32;
-    let year_text = if year <= 0 {
-        format!("{} BC", 1_i64 - i64::from(year))
-    } else if year < 1000 {
-        format!("{year} AD")
-    } else {
-        format!("{year}")
-    };
-    let date_text = if ymd {
-        format!("{year_text}-{month:02}-{date:02} ")
-    } else {
-        format!("{year_text}-{doy:03}/")
-    };
-    format!(
-        "{date_text}{:02}:{:02}:{:02}.{micro:06} {label}",
-        hour as u32, minute as u32, whole as u32
-    )
+    CalendarFields {
+        year,
+        month,
+        date,
+        doy,
+        hour: hour as u32,
+        minute: minute as u32,
+        second: whole as u32,
+        micro,
+    }
 }
 
 fn trim_wgc(value: &str) -> &str {
@@ -511,8 +588,12 @@ pub fn gps_seconds_to_week_tow(seconds: f64, lsk: &LeapSecondTable) -> Result<St
     if !seconds.is_finite() {
         return Ok(String::from("0, NaN"));
     }
-    const SECONDS_PER_WEEK: f64 = 604_800.0;
     let (_, converted) = native_gps_roundtrip(seconds, lsk);
+    display_week_tow(converted)
+}
+
+fn display_week_tow(converted: f64) -> Result<String, WgcGpsError> {
+    const SECONDS_PER_WEEK: f64 = 604_800.0;
     if !converted.is_finite() {
         return Err(WgcGpsError::NonFinite);
     }
@@ -520,38 +601,20 @@ pub fn gps_seconds_to_week_tow(seconds: f64, lsk: &LeapSecondTable) -> Result<St
     // i32 before integer division, while its remainder uses the full f64.
     let week = (converted as i32) / 604_800;
     let tow = converted % SECONDS_PER_WEEK;
-    let negative = tow.is_sign_negative();
-    let magnitude = f64::from_bits(tow.to_bits() & !(1_u64 << 63));
-    let decimal = format!("{magnitude}");
-    let (whole, fraction) = decimal.split_once('.').unwrap_or((&decimal, ""));
-    let whole = whole.parse::<u64>().expect("GPS remainder is bounded");
-    let digits = fraction.as_bytes();
-    let mut micros = 0_u64;
-    for index in 0..6 {
-        micros = micros * 10
-            + digits
-                .get(index)
-                .map_or(0, |digit| u64::from(*digit - b'0'));
-    }
-    if digits.get(6).is_some_and(|digit| *digit >= b'5') {
-        micros += 1;
-    }
-    let total = whole * 1_000_000 + micros;
-    let sign = if negative { "-" } else { "" };
-    Ok(format!(
-        "{week}, {sign}{}.{:06}",
-        total / 1_000_000,
-        total % 1_000_000
-    ))
+    Ok(format!("{week}, {}", fixed_decimal(tow, 6)))
+}
+
+const GPS_EPOCH_TAI_J2000: f64 = -630_763_181.0;
+
+fn gps_at_et(et: f64, lsk: &LeapSecondTable) -> f64 {
+    (naif::et_to_tt(et, lsk) - lsk.delta_t_a) - GPS_EPOCH_TAI_J2000
 }
 
 fn native_gps_roundtrip(seconds: f64, lsk: &LeapSecondTable) -> (f64, f64) {
-    const GPS_EPOCH_TAI_J2000: f64 = -630_763_181.0;
     let tai = seconds + GPS_EPOCH_TAI_J2000;
     let tt = tai + lsk.delta_t_a;
     let et = naif::tt_to_et(tt, lsk);
-    let converted = (naif::et_to_tt(et, lsk) - lsk.delta_t_a) - GPS_EPOCH_TAI_J2000;
-    (et, converted)
+    (et, gps_at_et(et, lsk))
 }
 
 #[cfg(test)]

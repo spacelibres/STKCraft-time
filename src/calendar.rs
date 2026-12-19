@@ -106,6 +106,15 @@ pub fn jdn_to_julian(jdn: i64) -> (i32, u8, u8) {
     (year as i32, month as u8, day as u8)
 }
 
+/// Reject days whose astronomical year would wrap during conversion.
+pub fn checked_jdn_to_calendar(jdn: i64, cal: Calendar) -> Result<(i32, u8, u8), TimeError> {
+    if jdn < calendar_to_jdn(i32::MIN, 1, 1, cal)? || jdn > calendar_to_jdn(i32::MAX, 12, 31, cal)?
+    {
+        return Err(TimeError::Overflow);
+    }
+    Ok(jdn_to_calendar(jdn, cal))
+}
+
 /// Converts a Julian Day Number to a calendar date in the selected calendar.
 pub fn jdn_to_calendar(jdn: i64, cal: Calendar) -> (i32, u8, u8) {
     match cal {

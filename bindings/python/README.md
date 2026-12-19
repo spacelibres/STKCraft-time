@@ -43,7 +43,7 @@ absolute days <=700,000,000,000; `etcal` supports absolute ET <=1e16 seconds.
 Precision is accepted through 18 and follows the core's nine-digit clamp.
 Legacy inverse adapters preflight the actual inverse Epoch-constructor input;
 values that would panic, overflow, wrap years, or produce NaN are errors.
-This validation mirrors the exact operation order of the pinned 0.2.6 core
+This validation mirrors the exact operation order of the pinned 0.2.7 core
 convert/tdb/dtdb/coord implementations (including std sine and fixed-point
 iteration). Its result is discarded; the original core converter supplies
 every accepted return value. Review these guards whenever the core pin changes.
@@ -105,3 +105,8 @@ outside the checkout. Use `tools/verify_artifacts.py WHEEL SDIST` to check wheel
 notices/types, compare every bundled core source byte, build in a fresh external
 temporary directory, install that rebuilt wheel, and execute the suite.
 Mypy 1.19.1 and pytest 9.0.2 are the tested developer-tool versions.
+
+Use `format_wgc_output(et, system, format, lsk, picture=None)` for a string
+or float output cell. `SclkKernel.parse_native(text, spacecraft_id)` checks
+type-1 string metadata and preserves captured SPICE errors. See the
+[core format table](../../docs/API.md) for numeric CUSTOM tokens and fallbacks.

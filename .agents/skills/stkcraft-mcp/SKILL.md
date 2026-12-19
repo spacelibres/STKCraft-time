@@ -61,6 +61,7 @@ return `-32600`. The server advertises only protocol version
 | `wgc_gps_seconds_to_et` | `gps_seconds`, optional `lsk_path` |
 | `wgc_et_to_gps_seconds` | `et`, optional `lsk_path` |
 | `wgc_gps_seconds_to_week_tow` | `gps_seconds`, optional `lsk_path` |
+| `wgc_format_output` | `et`, `system`, uppercase `format`, optional `picture` and `lsk_path` |
 | `wgc_et_to_calendar` | `et`, `system`, `format`, optional `lsk_path` |
 | `utc_to_ut1` | UTC fields, `eop_path` |
 | `ut1_to_utc` | `ut1_seconds`, `eop_path` |
@@ -71,8 +72,8 @@ return `-32600`. The server advertises only protocol version
 
 UTC tools accept `calendar` = `gregorian` (default), `julian` or `mixed`.
 UTC, TAI↔ET/TT and SCLK tools accept an optional `lsk_path`; omit it to use
-the bundled `naif0012.tls`. GPS tools and `etcal` take no leap-second
-kernel. EOP tools also accept `eop_series` (`a`, `b`, `final`) and
+the bundled `naif0012.tls`. Legacy GPS tools and `etcal` take no leap-second
+kernel. WGC tools accept `lsk_path`. SCLK tools accept `native: true` for strict loading. EOP tools also accept `eop_series` (`a`, `b`, `final`) and
 `observed_only`. `precision` is limited to `0..=9`. TAI tools accept
 `tai_seconds`, or exact `sec` + `nanos`. SCLK tools accept continuous
 ticks. `fields` is null when unavailable. Whenever partition metadata is
@@ -84,8 +85,8 @@ boundary accepted only by discrete conversion, `ticks` and `fields` are null.
 The WGC calendar tool accepts `system` values UTC, TDB, TT, TDT and GPS,
 and `format` values `ymd` and `doy`. Its strings and GPS numeric output
 are six-decimal display values. JSON numbers cannot encode NaN or infinity;
-the checked ET path rejects non-finite values. These explicit tools do not
-implement arbitrary WGC CUSTOM pictures or request-format fallbacks.
+the checked ET path rejects non-finite values. Use `wgc_format_output` for observed output fallbacks and numeric
+CUSTOM pictures. See docs/API.md for the supported tokens and precision.
 Keep serde_json's `float_roundtrip` feature enabled: changing a decoded ET
 by one binary64 unit can change WGC GPS and calendar display results.
 

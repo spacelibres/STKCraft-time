@@ -4,6 +4,29 @@ All notable changes to `stkcraft-time` are documented here.
 
 The format follows Keep a Changelog. This crate uses semantic versioning.
 
+## [0.2.7] - 2026-12-19
+
+### Added
+
+- Return typed WebGeocalc output cells for five time systems and ten format
+  names across Rust, Python, WebAssembly and MCP. Preserve GPS week boundaries,
+  observed calendar fallbacks, Julian display precision and numeric CUSTOM
+  pictures with optional rounding. Retain 71 new NASA request/response records.
+- Add strict type-1 SCLK loading with native errors for missing and malformed
+  clock metadata. Replay MRO partitions and synthetic pool cases against
+  CSPICE N0067 on Linux, macOS and Windows in CI.
+- Add checked Julian day and date conversions for untrusted values.
+
+### Fixed
+
+- Reject missing offsets on native clock string paths and prevent decoded
+  integer fields from wrapping. Legacy numeric maps keep their defaults.
+- Reject unrepresentable leap-table anchors, UTC years, ET and UT1 inverses,
+  and non-finite interpolation results. Use midnight as the UT1 lookup origin.
+- Validate MCP calendar labels and kernel paths, bound stdio reads and
+  recover after oversized or invalid UTF-8 frames. Comparison tools now
+  reject extra date or clock fields.
+
 ## [0.2.6] - 2026-12-18
 
 ### Added

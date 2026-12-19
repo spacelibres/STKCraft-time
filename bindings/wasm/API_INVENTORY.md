@@ -61,6 +61,7 @@ ScientificContext enforces its model interval.
 | calendar.julian_to_jdn | fn | calendar.toJdn Julian | calendar methods; bigint JDN |
 | calendar.jdn_to_gregorian | fn | calendar.fromJdn Gregorian | calendar methods; bigint JDN |
 | calendar.jdn_to_julian | fn | calendar.fromJdn Julian | calendar methods; bigint JDN |
+| calendar.checked_jdn_to_calendar | fn | calendar.fromJdn | calendar methods; bigint JDN |
 | calendar.jdn_to_calendar | fn | calendar.fromJdn | calendar methods; bigint JDN |
 | calendar.calendar_to_jdn | fn | calendar.toJdn | calendar methods; bigint JDN |
 | calendar.calendar_to_jd | fn | calendar.toJd | calendar methods; bigint JDN |
@@ -183,6 +184,7 @@ ScientificContext enforces its model interval.
 | format.spice_calendar | fn | TimeContext.format style=spice | TimeContext.format options/style/pattern and formatting numeric helpers |
 | format.spice_calendar_with | fn | TimeContext.format style=spice | TimeContext.format options/style/pattern and formatting numeric helpers |
 | format.etcal | fn | formatting.etcal | TimeContext.format options/style/pattern and formatting numeric helpers |
+| format.checked_jd_to_calendar | fn | formatting.jdToCalendar | TimeContext.format options/style/pattern and formatting numeric helpers |
 | format.jd_to_calendar | fn | formatting.jdToCalendar | TimeContext.format options/style/pattern and formatting numeric helpers |
 | format.rfc3339 | fn | TimeContext.format style=rfc3339 | TimeContext.format options/style/pattern and formatting numeric helpers |
 | format.rfc3339_with | fn | TimeContext.format style=rfc3339 | TimeContext.format options/style/pattern and formatting numeric helpers |
@@ -236,6 +238,7 @@ ScientificContext enforces its model interval.
 | sclk.SclkKernel.encode_native_sclk | fn | SclkKernel.encodeNativeSclk | SclkKernel methods/metadata plus explicit TimeContext |
 | sclk.SclkKernel.encode_native_sclk_with_context | fn | SclkKernel.encodeNativeSclkWithContext | SclkKernel methods/metadata plus explicit TimeContext |
 | sclk.SclkKernel.parse | fn | SclkKernel constructor / parseString; formatting pattern option | SclkKernel methods/metadata plus explicit TimeContext |
+| sclk.SclkKernel.parse_native | fn | SclkKernel.parseNative | SclkKernel methods/metadata plus explicit TimeContext |
 | sclk.SclkKernel.spacecraft_id | fn | metadata.spacecraftId | SclkKernel methods/metadata plus explicit TimeContext |
 | sclk.SclkKernel.data_type | fn | metadata.dataType | SclkKernel methods/metadata plus explicit TimeContext |
 | sclk.SclkKernel.time_system | fn | metadata.timeSystem | SclkKernel methods/metadata plus explicit TimeContext |
@@ -278,6 +281,9 @@ ScientificContext enforces its model interval.
 | wgc_gps.et_to_calendar_doy | fn | TimeContext.etToWgcCalendarDoy | TimeContext WGC GPS and calendar methods; display values are rounded |
 | wgc_gps.et_to_calendar_ymd | fn | TimeContext.etToWgcCalendarYmd | TimeContext WGC GPS and calendar methods; display values are rounded |
 | wgc_gps.gps_seconds_to_week_tow | fn | TimeContext.gpsSecondsToWeekTow | TimeContext WGC GPS and calendar methods; display values are rounded |
+| wgc_gps.WgcOutput | enum | string or number | TimeContext WGC GPS and calendar methods; display values are rounded |
+| wgc_gps.WgcFormatError | enum | TimeError.code | TimeContext WGC GPS and calendar methods; display values are rounded |
+| wgc_gps.format_output | fn | TimeContext.formatWgcOutput | TimeContext WGC GPS and calendar methods; display values are rounded |
 | contract.naif_utc.NaifDeltet | struct | five-element deltet tuple passed to NaifUtcContext | Explicit raw native JDUTC context |
 | contract.naif_utc.NaifUtcContext | struct | NaifUtcContext class | Explicit raw native JDUTC context |
 | contract.naif_utc.from_raw_parts | fn | NaifUtcContext constructor | Explicit raw native JDUTC context |

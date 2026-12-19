@@ -28,7 +28,7 @@ pub enum TimeError {
     SclkMissing(&'static str),
     /// The spacecraft clock type is not supported.
     SclkUnsupported,
-    /// SCLK partition-aware field/string conversion is not implemented.
+    /// Legacy field conversion cannot represent these SCLK partitions.
     SclkPartitionsUnsupported,
     /// The requested epoch lies outside the EOP table.
     Ut1OutOfRange,
@@ -75,7 +75,7 @@ impl fmt::Display for TimeError {
             TimeError::SclkPartitionsUnsupported => {
                 write!(
                     f,
-                    "SCLK partition-aware field/string conversion is not implemented"
+                    "use native SCLK string conversion for this partition layout"
                 )
             }
             TimeError::Ut1OutOfRange => {

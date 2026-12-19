@@ -110,13 +110,15 @@ impl LeapSecondTable {
 
         let nominal: Vec<i64> = entries
             .iter()
-            .map(|e| (e.jdn - J2000_JDN) * 86_400)
-            .collect();
+            .map(|e| e.jdn.checked_sub(J2000_JDN)?.checked_mul(86_400))
+            .collect::<Option<_>>()
+            .ok_or(TimeError::LskParse)?;
         let tai_start: Vec<i64> = entries
             .iter()
             .zip(nominal.iter())
-            .map(|(e, n)| *n + e.delta_at as i64)
-            .collect();
+            .map(|(e, n)| n.checked_add(i64::from(e.delta_at)))
+            .collect::<Option<_>>()
+            .ok_or(TimeError::LskParse)?;
 
         for pair in tai_start.windows(2) {
             if pair[0] >= pair[1] {

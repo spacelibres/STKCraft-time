@@ -12,23 +12,10 @@ use std::process;
 use stkcraft_time::calendar::Calendar;
 use stkcraft_time::convert::{tai_to_et, utc_to_tai};
 use stkcraft_time::dtdb::tai_to_tdb_iau;
-use stkcraft_time::{LeapSecondTable, UtcDateTime};
+use stkcraft_time::LeapSecondTable;
 
-fn parse_utc(value: &str) -> Option<UtcDateTime> {
-    let (date, time) = value.split_once('T')?;
-
-    let mut date_parts = date.split('-');
-    let year = date_parts.next()?.parse().ok()?;
-    let month = date_parts.next()?.parse().ok()?;
-    let day = date_parts.next()?.parse().ok()?;
-
-    let mut time_parts = time.split(':');
-    let hour = time_parts.next()?.parse().ok()?;
-    let minute = time_parts.next()?.parse().ok()?;
-    let second = time_parts.next()?.parse().ok()?;
-
-    Some(UtcDateTime::new(year, month, day, hour, minute, second))
-}
+mod common;
+use common::parse_utc;
 
 fn main() {
     let lsk = LeapSecondTable::builtin().expect("bundled naif0012.tls");

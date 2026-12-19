@@ -11,7 +11,7 @@ use crate::math;
 const GPS_EPOCH_DELTA_AT: i64 = 19;
 
 /// TAI seconds past the internal origin at the GPS epoch.
-const GPS_EPOCH_TAI: i64 = (GPS_EPOCH_JDN - J2000_JDN) * 86_400 + GPS_EPOCH_DELTA_AT;
+pub(crate) const GPS_EPOCH_TAI: i64 = (GPS_EPOCH_JDN - J2000_JDN) * 86_400 + GPS_EPOCH_DELTA_AT;
 
 /// Converts a civil UTC representation to a continuous TAI epoch.
 pub fn utc_to_tai(
@@ -131,16 +131,20 @@ pub fn tai_to_utc(
         .ok_or(TimeError::UtcOutOfRange)?;
     let entries = lsk.entries();
     let delta_at = entries[index].delta_at as i64;
-    let nominal = tai_sec - delta_at;
+    let nominal = tai_sec.checked_sub(delta_at).ok_or(TimeError::Overflow)?;
 
     if let Some(next) = entries.get(index + 1) {
         if lsk.is_active_index(index + 1) {
             let next_nominal = lsk.nominal_sec(index + 1);
             if nominal >= next_nominal {
-                let leap_len = (next.delta_at - entries[index].delta_at) as f64;
+                let leap_len = next
+                    .delta_at
+                    .checked_sub(entries[index].delta_at)
+                    .ok_or(TimeError::Overflow)? as f64;
                 let fraction = (nominal - next_nominal) as f64 + nanos;
                 if fraction < leap_len {
-                    let (year, month, day) = calendar::jdn_to_calendar(next.jdn - 1, calendar);
+                    let (year, month, day) =
+                        calendar::checked_jdn_to_calendar(next.jdn - 1, calendar)?;
                     return Ok(UtcDateTime {
                         year,
                         month,
@@ -157,7 +161,7 @@ pub fn tai_to_utc(
     let days = nominal.div_euclid(86_400);
     let time_of_day = nominal.rem_euclid(86_400);
     let jdn = days + J2000_JDN;
-    let (year, month, day) = calendar::jdn_to_calendar(jdn, calendar);
+    let (year, month, day) = calendar::checked_jdn_to_calendar(jdn, calendar)?;
 
     Ok(UtcDateTime {
         year,
@@ -235,7 +239,7 @@ fn tai_to_utc_pre_1972(
     if hour == 23 && minute == 59 && second >= 60.0 + jump {
         return Err(TimeError::UtcOutOfRange);
     }
-    let (year, month, day) = calendar::jdn_to_calendar(jdn, calendar);
+    let (year, month, day) = calendar::checked_jdn_to_calendar(jdn, calendar)?;
     Ok(UtcDateTime {
         year,
         month,
@@ -271,10 +275,14 @@ pub fn tai_to_et(epoch: Epoch, lsk: &LeapSecondTable) -> f64 {
 
 /// Converts TDB seconds past J2000 (`ET`) to a TAI epoch.
 pub fn et_to_tai(et: f64, lsk: &LeapSecondTable) -> Epoch {
+    checked_et_to_tai(et, lsk).expect("invalid or out-of-range epoch")
+}
+
+pub(crate) fn checked_et_to_tai(et: f64, lsk: &LeapSecondTable) -> Option<Epoch> {
     let mean_anomaly = lsk.m0 + lsk.m1 * et;
     let eccentric_anomaly = mean_anomaly + lsk.eb * math::sin(mean_anomaly);
     let tai = et - lsk.delta_t_a + 43_200.0 - lsk.k * math::sin(eccentric_anomaly);
-    Epoch::from_tai_seconds(tai)
+    Epoch::checked_from_tai_seconds(tai)
 }
 
 /// Converts a TAI epoch to TT seconds past J2000 TT.
@@ -303,7 +311,12 @@ pub fn utc_to_et(
     calendar: Calendar,
     lsk: &LeapSecondTable,
 ) -> Result<f64, TimeError> {
-    Ok(tai_to_et(utc_to_tai(dt, calendar, lsk)?, lsk))
+    let et = tai_to_et(utc_to_tai(dt, calendar, lsk)?, lsk);
+    if et.is_finite() {
+        Ok(et)
+    } else {
+        Err(TimeError::Overflow)
+    }
 }
 
 /// Converts `ET` directly to a civil UTC representation.
@@ -312,7 +325,11 @@ pub fn et_to_utc(
     calendar: Calendar,
     lsk: &LeapSecondTable,
 ) -> Result<UtcDateTime, TimeError> {
-    tai_to_utc(et_to_tai(et, lsk), calendar, lsk)
+    tai_to_utc(
+        checked_et_to_tai(et, lsk).ok_or(TimeError::Overflow)?,
+        calendar,
+        lsk,
+    )
 }
 
 /// Modified Julian Date of the UTC day containing `jdn`.
@@ -352,7 +369,9 @@ pub(crate) fn utc_jdn(epoch: Epoch, lsk: &LeapSecondTable) -> Option<i64> {
 /// TAI seconds past the internal origin at `00:00:00 UTC` of `jdn`.
 fn tai_at_utc_day_start(jdn: i64, lsk: &LeapSecondTable) -> Option<i64> {
     let delta_at = lsk.delta_at_for_jdn(jdn)?;
-    Some((jdn - J2000_JDN) * 86_400 + delta_at as i64)
+    jdn.checked_sub(J2000_JDN)?
+        .checked_mul(86_400)?
+        .checked_add(i64::from(delta_at))
 }
 
 /// Returns `UT1 - UTC` in seconds at `epoch`, using an IERS EOP table.
@@ -383,8 +402,8 @@ pub fn ut1_minus_utc(
 
     let before = samples[index - 1];
     let after = samples[index];
-    let before_jdn = mjd_to_jdn(before.mjd);
-    let after_jdn = mjd_to_jdn(after.mjd);
+    let before_jdn = mjd_to_jdn(before.mjd).ok_or(TimeError::Ut1OutOfRange)?;
+    let after_jdn = mjd_to_jdn(after.mjd).ok_or(TimeError::Ut1OutOfRange)?;
 
     let before_tai = tai_at_utc_day_start(before_jdn, lsk).ok_or(TimeError::Ut1OutOfRange)? as f64;
     let after_tai = tai_at_utc_day_start(after_jdn, lsk).ok_or(TimeError::Ut1OutOfRange)? as f64;
@@ -411,7 +430,12 @@ pub fn ut1_minus_utc(
     };
 
     let delta_at = delta_at_at_epoch(epoch, lsk).ok_or(TimeError::Ut1OutOfRange)? as f64;
-    Ok(ut1_tai + delta_at)
+    let offset = ut1_tai + delta_at;
+    if offset.is_finite() {
+        Ok(offset)
+    } else {
+        Err(TimeError::Overflow)
+    }
 }
 
 /// Converts a TAI epoch to UT1 seconds past `2000-01-01T00:00:00 UT1`.
@@ -444,9 +468,10 @@ pub fn ut1_to_tai(ut1: f64, lsk: &LeapSecondTable, eop: &EopTable) -> Result<Epo
     let mut tai = initial_tai_guess(ut1, lsk, eop).ok_or(TimeError::Ut1OutOfRange)?;
 
     for _ in 0..10 {
-        let epoch = Epoch::from_tai_seconds(tai);
+        let epoch = Epoch::checked_from_tai_seconds(tai).ok_or(TimeError::Ut1OutOfRange)?;
         let delta_at = delta_at_at_epoch(epoch, lsk).ok_or(TimeError::Ut1OutOfRange)? as f64;
-        let ut1_minus_tai = ut1_minus_utc(epoch, lsk, eop)? - delta_at;
+        let ut1_minus_tai =
+            ut1_minus_utc(epoch, lsk, eop).map_err(|_| TimeError::Ut1OutOfRange)? - delta_at;
         let next = ut1 - ut1_minus_tai;
         if math::abs(next - tai) < 1e-10 {
             tai = next;
@@ -455,7 +480,7 @@ pub fn ut1_to_tai(ut1: f64, lsk: &LeapSecondTable, eop: &EopTable) -> Result<Epo
         tai = next;
     }
 
-    let epoch = Epoch::from_tai_seconds(tai);
+    let epoch = Epoch::checked_from_tai_seconds(tai).ok_or(TimeError::Ut1OutOfRange)?;
     let actual = tai_to_ut1(epoch, lsk, eop)?;
     if math::abs(actual - ut1) > 1e-6 {
         return Err(TimeError::Ut1OutOfRange);
@@ -480,15 +505,15 @@ fn initial_tai_guess(ut1: f64, lsk: &LeapSecondTable, eop: &EopTable) -> Option<
 
     let first = samples[0];
     let last = samples[samples.len() - 1];
-    let first_tai = tai_at_utc_day_start(mjd_to_jdn(first.mjd), lsk)? as f64;
-    let last_tai = tai_at_utc_day_start(mjd_to_jdn(last.mjd), lsk)? as f64;
+    let first_tai = tai_at_utc_day_start(mjd_to_jdn(first.mjd)?, lsk)? as f64;
+    let last_tai = tai_at_utc_day_start(mjd_to_jdn(last.mjd)?, lsk)? as f64;
     if !last_tai.is_finite() || !first_tai.is_finite() || last_tai <= first_tai {
         return None;
     }
 
     // UT1 stays within a second of UTC, so this selects the nearby sample
     // without solving for the epoch itself.
-    let approx_mjd = 51_544.5 + ut1 / 86_400.0;
+    let approx_mjd = 51_544.0 + ut1 / 86_400.0;
     let index = samples.partition_point(|sample| sample.mjd < approx_mjd);
     let nearest = if index == 0 {
         first
@@ -504,7 +529,7 @@ fn initial_tai_guess(ut1: f64, lsk: &LeapSecondTable, eop: &EopTable) -> Option<
         }
     };
 
-    let delta_at = lsk.delta_at_for_jdn(mjd_to_jdn(nearest.mjd))? as f64;
+    let delta_at = lsk.delta_at_for_jdn(mjd_to_jdn(nearest.mjd)?)? as f64;
     let guess = ut1 - nearest.ut1_minus_utc + delta_at;
 
     // Stay strictly inside the interpolated interval: the final sample
@@ -518,8 +543,8 @@ fn initial_tai_guess(ut1: f64, lsk: &LeapSecondTable, eop: &EopTable) -> Option<
 }
 
 /// Converts a daily EOP MJD to its Julian Day Number.
-fn mjd_to_jdn(mjd: f64) -> i64 {
-    J2000_JDN + math::round(mjd - 51_544.0) as i64
+fn mjd_to_jdn(mjd: f64) -> Option<i64> {
+    J2000_JDN.checked_add(math::round(mjd - 51_544.0) as i64)
 }
 
 /// Converts a civil UTC representation to UT1 seconds past

@@ -8,6 +8,14 @@ REF=ROOT/'tests/reference/sclk-partition'
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
 class SclkAddedReferences(unittest.TestCase):
+    def test_pool_capture(self):
+        data = json.loads((REF / 'pool.json').read_text())
+        self.assertEqual(data['toolkit'], 'CSPICE_N0067')
+        self.assertEqual(data['kernel_sha256'], digest(ROOT / 'tests/kernels/synthetic_partition_reset.tsc'))
+        self.assertEqual(data['mro_sha256'], digest(ROOT / 'tests/kernels/MRO_SCLKSCET.00120.tsc'))
+        self.assertEqual(data['lsk_sha256'], digest(ROOT / 'src/naif0012.tls'))
+        self.assertEqual(data['tsv_sha256'], digest(REF / 'pool.tsv'))
+
     def test_overflow_rate_capture(self):
         data=json.loads((REF/'overflow-rate.json').read_text(encoding='utf8'))
         self.assertEqual(data['cspice'],'CSPICE_N0067')

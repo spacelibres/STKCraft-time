@@ -8,15 +8,14 @@
 //! belong on stderr; stdout carries protocol messages only.
 
 use std::fs;
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, Read, Write};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use serde_json::{json, Value};
 
 use crate::calendar::{jdn_to_calendar, Calendar};
 use crate::convert::{
-    et_to_utc, gps_to_tai, tai_to_gps, tai_to_tt, tai_to_utc, ut1_to_utc, utc_to_et, utc_to_tai,
-    utc_to_ut1,
+    et_to_utc, tai_to_gps, tai_to_tt, tai_to_utc, ut1_to_utc, utc_to_et, utc_to_tai, utc_to_ut1,
 };
 use crate::eop::{EopSeries, EopTable};
 use crate::epoch::{Epoch, UtcDateTime};
@@ -32,11 +31,61 @@ const MAX_PRECISION: usize = 9;
 pub fn run_stdio() -> io::Result<()> {
     let stdin = io::stdin();
     let stdout = io::stdout();
-    let mut out = stdout.lock();
-    let mut sclk_context = SclkStringContext::default();
+    serve(stdin.lock(), stdout.lock())
+}
 
-    for line in stdin.lock().lines() {
-        let line = line?;
+fn serve(mut input: impl BufRead, mut out: impl Write) -> io::Result<()> {
+    let mut sclk_context = SclkStringContext::default();
+    let mut bytes = Vec::new();
+    loop {
+        bytes.clear();
+        // Bound allocation before decoding, allowing a full frame plus CRLF.
+        let limit = MAX_MESSAGE_BYTES + 2;
+        let n = input
+            .by_ref()
+            .take(limit as u64)
+            .read_until(b'\n', &mut bytes)?;
+        if n == 0 {
+            break;
+        }
+        let complete = bytes.last() == Some(&b'\n');
+        if complete {
+            bytes.pop();
+            if bytes.last() == Some(&b'\r') {
+                bytes.pop();
+            }
+        }
+        if bytes.len() > MAX_MESSAGE_BYTES {
+            if !complete && n == limit {
+                // Drain the remainder in bounded chunks, including its newline.
+                loop {
+                    bytes.clear();
+                    let n = input
+                        .by_ref()
+                        .take(limit as u64)
+                        .read_until(b'\n', &mut bytes)?;
+                    if n == 0 || bytes.last() == Some(&b'\n') {
+                        break;
+                    }
+                }
+            }
+            writeln!(
+                out,
+                "{}",
+                error_response(Value::Null, -32600, "message too large")
+            )?;
+            out.flush()?;
+            continue;
+        }
+        let Ok(line) = std::str::from_utf8(&bytes) else {
+            writeln!(
+                out,
+                "{}",
+                error_response(Value::Null, -32700, "invalid UTF-8")
+            )?;
+            out.flush()?;
+            continue;
+        };
         let line = line.trim();
         if line.is_empty() {
             continue;
@@ -303,6 +352,15 @@ fn tool_definitions() -> Value {
                 "gps_seconds":{"type":"number"},"lsk_path":{"type":"string"}},"required":["gps_seconds"]}
         },
         {
+            "name": "wgc_format_output",
+            "description": "Return a WebGeocalc output cell for checked ET. Use uppercase formats. CUSTOM takes an optional numeric calendar picture.",
+            "inputSchema": {"type":"object","properties":{
+                "et":{"type":"number"},"system":{"type":"string","enum":["UTC","TDB","TT","TDT","GPS"]},
+                "format":{"type":"string","enum":["CALENDAR","CALENDAR_YMD","CALENDAR_DOY","CUSTOM","JULIAN","WEEK_TOW","SECONDS_PAST_GPS0","SECONDS_PAST_J2000","SPACECRAFT_CLOCK_STRING","SPACECRAFT_CLOCK_TICKS"]},
+                "picture":{"type":"string"},"lsk_path":{"type":"string"}},
+                "required":["et","system","format"]}
+        },
+        {
             "name": "wgc_et_to_calendar",
             "description": "Format ET as six-decimal WGC YMD or day-of-year calendar output.",
             "inputSchema": {"type":"object","properties":{
@@ -339,6 +397,7 @@ fn tool_definitions() -> Value {
                 "properties": {
                     "sclk_path": { "type": "string", "description": "Path to a KPL/SCLK kernel" },
                     "spacecraft_id": { "type": "integer", "description": "NAIF clock id, either sign" },
+                    "native": {"type":"boolean","description":"Require native type-1 clock metadata and report captured pool errors"},
                     "ticks": { "type": "number", "description": "Encoded tick count" },
                     "clock_string": { "type": "string", "description": "Formatted clock string, e.g. `123:45`" },
                     "lsk_path": { "type": "string", "description": "Path to a KPL/LSK kernel" }
@@ -354,6 +413,7 @@ fn tool_definitions() -> Value {
                 "properties": {
                     "sclk_path": { "type": "string", "description": "Path to a KPL/SCLK kernel" },
                     "spacecraft_id": { "type": "integer", "description": "NAIF clock id, either sign" },
+                    "native": {"type":"boolean","description":"Require native type-1 clock metadata and report captured pool errors"},
                     "et": { "type": "number", "description": "TDB seconds past J2000" },
                     "lsk_path": { "type": "string", "description": "Path to a KPL/LSK kernel" }
                 },
@@ -590,7 +650,8 @@ fn call_tool(
         }
         "gps_to_tai" => {
             let gps = as_f64(args, "gps_seconds")?;
-            let tai = gps_to_tai(gps);
+            let tai = Epoch::checked_from_tai_seconds(gps + crate::convert::GPS_EPOCH_TAI as f64)
+                .ok_or("GPS seconds outside the epoch range")?;
             Ok(json!({
                 "gps_seconds": gps,
                 "tai": epoch_json(tai)
@@ -622,19 +683,24 @@ fn call_tool(
                 .map_err(|e| e.to_string())?;
             Ok(json!({"week_tow":text}))
         }
-        "wgc_et_to_calendar" => {
-            use crate::wgc_gps::WgcCalendarSystem;
+        "wgc_format_output" | "wgc_et_to_calendar" => {
+            use crate::wgc_gps::{format_output, WgcOutput};
             let lsk = load_lsk(args)?;
             let et = crate::contract::NaifEt::from_seconds(as_f64(args, "et")?)
                 .map_err(|e| e.to_string())?;
-            let system = match as_str(args, "system")? {
-                "UTC" => WgcCalendarSystem::Utc,
-                "TDB" => WgcCalendarSystem::Tdb,
-                "TT" => WgcCalendarSystem::Tt,
-                "TDT" => WgcCalendarSystem::Tdt,
-                "GPS" => WgcCalendarSystem::Gps,
-                _ => return Err("invalid WGC calendar system".into()),
-            };
+            let system = as_str(args, "system")?.parse()?;
+            if name == "wgc_format_output" {
+                let picture = args
+                    .get("picture")
+                    .map(|_| as_str(args, "picture"))
+                    .transpose()?;
+                let output = format_output(et, system, as_str(args, "format")?, picture, &lsk)
+                    .map_err(|e| e.to_string())?;
+                return Ok(match output {
+                    WgcOutput::Number(n) => json!({"value": n}),
+                    WgcOutput::Text(s) => json!({"value": s}),
+                });
+            }
             let result = match as_str(args, "format")? {
                 "doy" => crate::wgc_gps::et_to_calendar_doy(et, system, &lsk),
                 "ymd" => crate::wgc_gps::et_to_calendar_ymd(et, system, &lsk),
@@ -735,6 +801,7 @@ fn call_tool(
             let precision = precision_arg(args)?;
             let calendar = calendar_arg(args)?;
             let lsk = load_lsk(args)?;
+            utc_to_tai(&utc, calendar, &lsk).map_err(|e| e.to_string())?;
             let options = FormatOptions::new(precision)
                 .with_calendar(calendar)
                 .with_leap_seconds(&lsk);
@@ -880,6 +947,8 @@ fn utc_arg(args: &Value) -> Result<UtcDateTime, String> {
 
 fn date_jdn(args: &Value) -> Result<i64, String> {
     if let Some(jdn) = args.get("jdn").and_then(Value::as_i64) {
+        crate::calendar::checked_jdn_to_calendar(jdn, Calendar::Gregorian)
+            .map_err(|e| e.to_string())?;
         return Ok(jdn);
     }
 
@@ -925,7 +994,11 @@ fn utc_json(dt: &UtcDateTime, lsk: &LeapSecondTable, calendar: Calendar) -> Valu
 }
 
 fn load_lsk(args: &Value) -> Result<LeapSecondTable, String> {
-    match opt_str(args, "lsk_path") {
+    match args
+        .get("lsk_path")
+        .map(|_| as_str(args, "lsk_path"))
+        .transpose()?
+    {
         Some(path) => {
             let text = fs::read_to_string(path)
                 .map_err(|error| format!("cannot read LSK `{path}`: {error}"))?;
@@ -973,8 +1046,14 @@ fn load_sclk(args: &Value) -> Result<SclkKernel, String> {
     let spacecraft_id = as_i32(args, "spacecraft_id")?;
     let text =
         fs::read_to_string(path).map_err(|error| format!("cannot read SCLK `{path}`: {error}"))?;
-    SclkKernel::parse(&text, spacecraft_id)
-        .map_err(|error| format!("cannot parse SCLK `{path}`: {error}"))
+    match args.get("native") {
+        Some(Value::Bool(true)) => {
+            SclkKernel::parse_native(&text, spacecraft_id).map_err(|error| error.to_string())
+        }
+        None | Some(Value::Bool(false)) => SclkKernel::parse(&text, spacecraft_id)
+            .map_err(|error| format!("cannot parse SCLK `{path}`: {error}")),
+        _ => Err("`native` must be a boolean".into()),
+    }
 }
 
 fn sclk_ticks(
@@ -1000,4 +1079,30 @@ fn sclk_ticks(
     }
 
     Err("provide either `ticks` or `clock_string`".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stdio_recovers_after_oversize_and_invalid_utf8() {
+        let mut data = vec![b' '; MAX_MESSAGE_BYTES * 3];
+        data.extend_from_slice(b"\n\xff\n");
+        let frame = br#"{"jsonrpc":"2.0","id":42,"method":"ping"}"#;
+        data.extend_from_slice(frame);
+        data.resize(data.len() + MAX_MESSAGE_BYTES - frame.len(), b' ');
+        data.extend_from_slice(b"\r\n");
+        let mut output = Vec::new();
+        serve(&data[..], &mut output).unwrap();
+        let rows: Vec<Value> = std::str::from_utf8(&output)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0]["error"]["code"], -32600);
+        assert_eq!(rows[1]["error"]["code"], -32700);
+        assert_eq!(rows[2]["id"], 42);
+    }
 }

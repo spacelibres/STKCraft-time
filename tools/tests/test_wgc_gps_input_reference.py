@@ -33,7 +33,7 @@ class WgcInputReferences(unittest.TestCase):
     def test_hashes_cover_every_data_file(self):
         rows=[line.split('  ',1) for line in (REF/'SHA256SUMS.txt').read_text(encoding='ascii').splitlines()]
         expected={name:digest for digest,name in rows}
-        actual={p.name for p in REF.iterdir() if p.suffix in ('.json','.tsv','.tls','.gz')}
+        actual={p.name for p in REF.iterdir() if p.suffix in ('.json','.jsonl','.tsv','.tls','.gz')}
         self.assertEqual(set(expected),actual)
         for name,digest in expected.items():
             self.assertEqual(hashlib.sha256((REF/name).read_bytes()).hexdigest(),digest,name)

@@ -52,6 +52,7 @@ SCLK/LSK/kernel-date parsers and are not exported as a second scientific API.
 | `calendar::julian_to_jdn` | `julian_to_jdn` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `calendar::jdn_to_gregorian` | `jdn_to_gregorian` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `calendar::jdn_to_julian` | `jdn_to_julian` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
+| `calendar::checked_jdn_to_calendar` | `jdn_to_calendar` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `calendar::jdn_to_calendar` | `jdn_to_calendar` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `calendar::calendar_to_jdn` | `calendar_to_jdn` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `calendar::calendar_to_jd` | `calendar_to_jd` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
@@ -178,6 +179,7 @@ SCLK/LSK/kernel-date parsers and are not exported as a second scientific API.
 | `format::spice_calendar` | `spice_calendar` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `format::spice_calendar_with` | `spice_calendar_with` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `format::etcal` | `etcal` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
+| `format::checked_jd_to_calendar` | `jd_to_calendar` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `format::jd_to_calendar` | `jd_to_calendar` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `format::rfc3339` | `rfc3339` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `format::rfc3339_with` | `rfc3339_with` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
@@ -231,6 +233,7 @@ SCLK/LSK/kernel-date parsers and are not exported as a second scientific API.
 | `sclk::SclkKernel::encode_native_sclk` | `SclkKernel.encode_native_sclk` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `sclk::SclkKernel::encode_native_sclk_with_context` | `SclkKernel.encode_native_sclk_with_context` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `sclk::SclkKernel::parse` | `SclkKernel.parse` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
+| `sclk::SclkKernel::parse_native` | `SclkKernel.parse_native` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `sclk::SclkKernel::spacecraft_id` | `SclkKernel.spacecraft_id` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `sclk::SclkKernel::data_type` | `SclkKernel.data_type` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `sclk::SclkKernel::time_system` | `SclkKernel.time_system` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
@@ -263,6 +266,9 @@ SCLK/LSK/kernel-date parsers and are not exported as a second scientific API.
 | `tdb::tai_to_tdb` | `compat.tai_to_tdb` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `tdb::tdb_to_tai` | `compat.tdb_to_tai` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `timescale::TimeScale` | `TimeScale` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
+| `wgc_gps::WgcOutput` | `format_wgc_output` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
+| `wgc_gps::WgcFormatError` | `TimeError` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
+| `wgc_gps::format_output` | `format_wgc_output` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `wgc_gps::WgcGpsError` | `WgcGpsError` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `wgc_gps::WgcCalendarSystem` | `WgcCalendarSystem` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |
 | `wgc_gps::parse_week_tow` | `parse_wgc_week_tow` | wrapped | Direct core delegation; integer narrowing and finite checks occur at the boundary. |

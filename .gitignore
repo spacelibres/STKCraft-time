@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .venv/
 /data/
+
+# Local skill export archives are generated from the tracked SKILL.md files.
+/.agents/skills/*/SKILL.zip
