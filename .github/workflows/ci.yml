@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install --only-binary=:all: spiceypy==8.3.0
+      - run: python -m pip install "--only-binary=:all:" spiceypy==8.3.0
       - run: python tools/check_sclk_native.py
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --locked --test sclk_partition_native --test sclk_pool

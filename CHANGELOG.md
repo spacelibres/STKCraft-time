@@ -19,6 +19,8 @@ The format follows Keep a Changelog. This crate uses semantic versioning.
 
 ### Fixed
 
+- Quote the binary-package selector in CI so GitHub starts the native
+  clock checks on each supported operating system.
 - Reject missing offsets on native clock string paths and prevent decoded
   integer fields from wrapping. Legacy numeric maps keep their defaults.
 - Reject unrepresentable leap-table anchors, UTC years, ET and UT1 inverses,
