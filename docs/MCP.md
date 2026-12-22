@@ -89,6 +89,7 @@ tools have no `lsk_path` argument. UTC tools accept `calendar`: `gregorian`
 
 | Tool | Required arguments | Returns |
 |---|---|---|
+| `scientific_evidence` | Optional `tool` or `algorithm` | Versioned algorithms, sources, proof names, tests and limitations. |
 | `lsk_info` | — (`lsk_path` optional) | Coverage dates/JDNs, entries, source and policy. |
 | `delta_at` | `jdn`, or `year`/`month`/`day` | `TAI - UTC` in whole seconds. |
 | `utc_to_tai` | UTC fields | TAI seconds, sec/nanos, ISO 8601. |
@@ -143,6 +144,26 @@ of a leap-second day is affected; `12:34:59.9999` still rounds to
 integer `sec` plus `nanos` for exact epoch exchange. SCLK tools accept
 continuous ticks; `fields` and `clock_string` are `null` when the tick
 value is not integral.
+
+### Checking the scientific basis of a calculation
+
+```json
+{"jsonrpc":"2.0","id":42,"method":"tools/call","params":{"name":"scientific_evidence","arguments":{"tool":"utc_to_et"}}}
+```
+
+Omit both filters to enumerate the catalog, including Rust-only models.
+Use `{"algorithm":"fairhead"}` for a single model. Unknown keys, unknown
+names and simultaneous filters return a tool error. The tool reads the
+embedded catalog without opening any network or kernel resource.
+
+Read `scope`, `claim` and `limits` together. Resolve theorem names in
+`namespace` under `source_root` + `module`. Test names identify
+`tests/<name>.rs`. Matching tools can have multiple conditional paths.
+The catalog describes the algorithm, not an execution trace. Preserve
+kernel identifiers, input units, actual prediction flags and independent
+comparison residuals separately. The `utc_to_et` tool calls the legacy
+fixed-point path. Use Rust `TimeContext` for checked UNITIM/TTRANS
+compatibility. See [algorithm evidence](reference/ALGORITHMS.md).
 
 ### `utc_to_et` example
 

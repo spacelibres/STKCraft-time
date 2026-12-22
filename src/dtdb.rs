@@ -231,7 +231,8 @@ pub fn tai_to_tdb_iau(epoch: Epoch, lsk: &LeapSecondTable) -> f64 {
 /// Converts IAU TDB seconds past `JD 2451545.0` to a TAI epoch.
 ///
 /// The series is evaluated at TT, so the fixed point is solved by
-/// iteration; it converges immediately because `TDB - TT` is below 2 ms.
+/// iteration. The correction amplitude alone cannot establish convergence.
+/// See the iteration hypothesis in the scientific evidence catalog.
 pub fn tdb_iau_to_tai(tdb: f64, lsk: &LeapSecondTable) -> Epoch {
     let mut tt = tdb;
 

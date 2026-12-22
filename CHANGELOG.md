@@ -4,6 +4,22 @@ All notable changes to `stkcraft-time` are documented here.
 
 The format follows Keep a Changelog. This crate uses semantic versioning.
 
+## [0.2.9] - 2026-12-22
+
+### Added
+
+- Expose a versioned scientific evidence catalog over MCP so agents can
+  identify the algorithm, implementation, sources and limits of a tool.
+- Require Lean 4 and mathlib checks in CI and before GitHub publication.
+  Check exact mathematical contracts, audit theorem dependencies and
+  compare selected compiled Rust outputs with the models.
+
+### Fixed
+
+- Correct the attribution of the compact geocentric TDB test to NASA
+  HEASARC. Clarify the distinct ET paths and the hypotheses required
+  to justify iterative inversion. Numerical conversions are unchanged.
+
 ## [0.2.8] - 2026-12-19
 
 ### Fixed

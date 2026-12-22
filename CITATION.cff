@@ -14,8 +14,8 @@ type: software
 license: MIT
 repository-code: "https://github.com/spacelibres/STKCraft-time"
 url: "https://www.stkcraft.com"
-version: "0.2.8"
-date-released: "2026-12-19"
+version: "0.2.9"
+date-released: "2026-12-22"
 keywords:
   - rust
   - astronomy

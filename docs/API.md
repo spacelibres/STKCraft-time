@@ -12,7 +12,7 @@
 
 # `stkcraft-time` API guide
 
-This guide shows how to call the public API of `stkcraft-time` 0.2.8. It
+This guide shows how to call the public API of `stkcraft-time` 0.2.9. It
 is task-oriented: each section answers "which function do I call, and what
 data do I need to load first?" For item-level reference documentation,
 run:
@@ -20,6 +20,10 @@ run:
 ```sh
 cargo doc --open
 ```
+
+See the [algorithm register](reference/ALGORITHMS.md) for model choices,
+primary references, exact mathematical properties, tests and remaining
+assumptions. The MCP tool `scientific_evidence` serves the same catalog.
 
 A runnable version of the main examples is
 [`examples/api_tour.rs`](../examples/api_tour.rs):
@@ -59,13 +63,13 @@ replaces it.
 
 ```toml
 [dependencies]
-stkcraft-time = "0.2.8"
+stkcraft-time = "0.2.9"
 
 # no_std + alloc:
-# stkcraft-time = { version = "0.2.8", default-features = false }
+# stkcraft-time = { version = "0.2.9", default-features = false }
 
 # or pin the repository:
-# stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.8" }
+# stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.9" }
 ```
 
 The internal epoch representation is integer seconds plus nanoseconds;

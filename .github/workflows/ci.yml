@@ -5,6 +5,8 @@ on:
   pull_request:
 
 jobs:
+  formal:
+    uses: ./.github/workflows/formal.yml
   native-clock:
     name: CSPICE clock replay (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

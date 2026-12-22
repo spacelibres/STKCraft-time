@@ -37,19 +37,20 @@ NPARSD operation order; see [ATTRIBUTION.md](ATTRIBUTION.md) for provenance.
 - **API reference:** <https://docs.rs/stkcraft-time>
 - **Wiki:** <https://github.com/spacelibres/STKCraft-time/wiki>
 - **MCP server:** [`docs/MCP.md`](https://github.com/spacelibres/STKCraft-time/blob/main/docs/MCP.md)
+- **Scientific evidence** — [Algorithms and literature](https://github.com/spacelibres/STKCraft-time/blob/main/docs/reference/ALGORITHMS.md) · [Lean proofs](https://github.com/spacelibres/STKCraft-time/blob/main/formal/TimeProofs.lean)
 - **Runnable tour:** [`examples/api_tour.rs`](https://github.com/spacelibres/STKCraft-time/blob/main/examples/api_tour.rs)
 - **Agent skills:** [`.agents/skills/`](https://github.com/spacelibres/STKCraft-time/tree/main/.agents/skills)
 - **crates.io:** <https://crates.io/crates/stkcraft-time>
 - **Reference:** `cargo doc --open`
 
 **Install:** `cargo add stkcraft-time`, or add
-`stkcraft-time = "0.2.8"` to `[dependencies]`. With `no_std`, use `default-features = false`.
+`stkcraft-time = "0.2.9"` to `[dependencies]`. With `no_std`, use `default-features = false`.
 
 ## Project status
 
-- Latest release: **v0.2.8** on GitHub Releases, including release-mode
+- Latest release: **v0.2.9** on GitHub Releases, including release-mode
   binaries for Linux, macOS (x86_64 and arm64) and Windows.
-- Published on crates.io as **`stkcraft-time` 0.2.8**, with API docs on
+- Published on crates.io as **`stkcraft-time` 0.2.9**, with API docs on
   [docs.rs](https://docs.rs/stkcraft-time).
 - Minimum supported Rust version: **1.75**.
 - The library is `no_std` compatible with `alloc`; the optional MCP server
@@ -63,13 +64,13 @@ cargo add stkcraft-time
 
 ```toml
 [dependencies]
-stkcraft-time = "0.2.8"
+stkcraft-time = "0.2.9"
 ```
 
 `no_std` plus `alloc`:
 
 ```toml
-stkcraft-time = { version = "0.2.8", default-features = false }
+stkcraft-time = { version = "0.2.9", default-features = false }
 ```
 
 The MCP server and the validation binaries are optional:
@@ -81,7 +82,7 @@ cargo install stkcraft-time --features mcp --bin stkcraft-mcp
 To track the repository instead of a crates.io release, pin a tag:
 
 ```toml
-stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.8" }
+stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.9" }
 ```
 
 ## Releases
@@ -745,7 +746,7 @@ python tools/wgc2_compare.py        # live WGC2 (CSPICE front-end) check
 The library is `no_std` compatible with `alloc`:
 
 ```toml
-stkcraft-time = { version = "0.2.8", default-features = false }
+stkcraft-time = { version = "0.2.9", default-features = false }
 ```
 
 In `no_std` builds, `libm` supplies `sin`, `cos`, `floor` and `round`;
@@ -767,10 +768,23 @@ Scales that NAIF does not define are not part of this criterion: UT1 is
 validated against IERS data, and TCG/TCB against ERFA. Neither CSPICE nor
 WebGeocalc exposes them.
 
+### Mathematical contracts with Lean 4 and mathlib
+
+The [algorithm catalog](docs/reference/algorithms.json) maps scientific
+models to Rust functions, references, Lean theorems, tests and limitations.
+Agents can query `scientific_evidence` over MCP. For example, pass
+`{"tool":"utc_to_et"}` to identify the legacy ET route.
+
+CI and release publication require the [formal checks](docs/reference/ALGORITHMS.md).
+These check properties over exact integers and reals and replay selected
+Rust outputs. Floating-point comparisons, external data quality and
+physical model error require separate evidence. The crate has no Lean
+runtime dependency.
+
 ### Optional: formal verification (Kani)
 
 Kani is **not** a release gate. It is an optional extra for the integer
-representation layer; the release criterion above is NAIF alignment.
+representation layer. The Lean and numerical checks run independently.
 
 `src/verification.rs` contains `#[kani::proof]` harnesses for `Duration`
 and `Epoch` normalization. Status, stated precisely:

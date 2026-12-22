@@ -263,6 +263,19 @@ fn error_response(id: Value, code: i64, message: &str) -> Value {
 fn tool_definitions() -> Value {
     json!([
         {
+            "name": "scientific_evidence",
+            "description": "Look up algorithm contracts, assumptions, sources, Lean theorems and Rust tests. Supply a conversion tool name or an algorithm ID, or omit both for the full catalog. This does not certify a particular result.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "tool": { "type": "string", "minLength": 1 },
+                    "algorithm": { "type": "string", "minLength": 1 }
+                },
+                "not": { "required": ["tool", "algorithm"] },
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "lsk_info",
             "description": "Report leap-second kernel coverage, entries, source and policy. Uses the bundled naif0012.tls unless lsk_path is supplied.",
             "inputSchema": {
@@ -558,12 +571,60 @@ fn et_schema() -> Value {
     })
 }
 
+/// Use the same versioned catalog as the Lean dependency audit. No paths
+/// or URLs from the caller are opened and no runtime proof status is inferred.
+fn scientific_evidence(args: &Value) -> Result<Value, String> {
+    let filters = args.as_object().ok_or("expected an object")?;
+    if filters.len() > 1 || filters.keys().any(|k| k != "algorithm" && k != "tool") {
+        return Err("supply only one of algorithm or tool, or omit both".into());
+    }
+    let mut catalog: Value =
+        serde_json::from_str(include_str!("../docs/reference/algorithms.json"))
+            .map_err(|e| e.to_string())?;
+    if let Some((key, value)) = filters.iter().next() {
+        let name = value
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or("expected a nonempty string")?;
+        let entries = catalog["algorithms"]
+            .as_array_mut()
+            .ok_or("missing catalog entries")?;
+        entries.retain(|entry| match key.as_str() {
+            "algorithm" => entry["id"] == name,
+            _ => entry["tools"]
+                .as_array()
+                .is_some_and(|tools| tools.contains(value)),
+        });
+        if entries.is_empty() {
+            return Err(format!("unknown {key} `{name}`"));
+        }
+        let mut references = serde_json::Map::new();
+        for entry in catalog["algorithms"]
+            .as_array()
+            .ok_or("missing catalog entries")?
+        {
+            for id in entry["references"].as_array().ok_or("missing references")? {
+                let id = id.as_str().ok_or("invalid reference")?;
+                references.insert(id.to_owned(), catalog["references"][id].clone());
+            }
+        }
+        catalog["references"] = Value::Object(references);
+    }
+    let version = env!("CARGO_PKG_VERSION");
+    catalog["version"] = json!(version);
+    catalog["source_root"] = json!(format!(
+        "https://github.com/spacelibres/STKCraft-time/blob/v{version}/"
+    ));
+    Ok(catalog)
+}
+
 fn call_tool(
     name: &str,
     args: &Value,
     sclk_context: &mut SclkStringContext,
 ) -> Result<Value, String> {
     match name {
+        "scientific_evidence" => scientific_evidence(args),
         "lsk_info" => {
             let lsk = load_lsk(args)?;
             let (first_jdn, last_jdn) = lsk.coverage();

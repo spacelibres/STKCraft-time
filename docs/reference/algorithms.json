@@ -1,0 +1,212 @@
+{
+  "schema": 1,
+  "scope": "Mathematical properties over exact integers and reals. No end-to-end Rust or IEEE 754 proof, data certification, future leap forecast or per-result accuracy guarantee. Tool matches identify relevant models, including conditional branches.",
+  "lean": "leanprover/lean4:v4.37.1",
+  "mathlib": "58f6e1abecd1dd1ec62c854c5c1d0aa266502bcf",
+  "module": "formal/TimeProofs.lean",
+  "namespace": "TimeProofs",
+  "references": {
+    "SOFA": "https://www.iausofa.org/s/sofa_ts_c.pdf",
+    "USNO": "https://aa.usno.navy.mil/faq/JD_formula",
+    "NAIF": "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/time.html",
+    "LSK": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls",
+    "TPARSE": "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/tparse_c.html",
+    "Kernels": "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/kernel.html",
+    "ESA": "https://gssc.esa.int/navipedia/index.php/Time_References_in_GNSS",
+    "ITU": "https://www.itu.int/hub/2023/06/the-beidou-navigation-satellite-system-and-the-utc-leap-second/",
+    "IAU2000": "https://doi.org/10.1086/378162",
+    "IAU2006": "https://www.iau.org/static/resolutions/IAU2006_Resol3.pdf",
+    "UNITIM": "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/unitim_c.html",
+    "HEASARC": "https://heasarc.gsfc.nasa.gov/docs/xte/abc/time_tutorial.html",
+    "Fairhead1990": "https://ui.adsabs.harvard.edu/abs/1990A%26A...229..240F/abstract",
+    "ERFA": "https://github.com/liberfa/erfa/blob/1a8044cde5b7763295d472a6443387239127c6c8/src/dtdb.c",
+    "IERS": "https://maia.usno.navy.mil/ser7/readme.finals2000A",
+    "Astropy": "https://docs.astropy.org/en/stable/_modules/astropy/utils/iers/iers.html",
+    "SCLK": "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/sclk.html",
+    "TIMOUT": "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/timout_c.html",
+    "WGC": "https://naif.jpl.nasa.gov/naif/webgeocalc.html",
+    "Rust": "https://doc.rust-lang.org/std/primitive.i128.html#method.div_euclid"
+  },
+  "algorithms": [
+    {
+      "id": "epoch",
+      "algorithm": "Euclidean seconds and nanoseconds",
+      "rust": ["src/epoch.rs:checked_from_parts", "src/duration.rs:from_nanoseconds", "src/bdt.rs:checked_from_nanoseconds"],
+      "tools": ["utc_to_tai", "tai_to_utc", "tai_to_tt", "tai_to_gps", "gps_to_tai", "utc_to_et", "et_to_utc", "utc_to_ut1", "ut1_to_utc"],
+      "proofs": ["canonical", "unique_parts", "checked_seconds"],
+      "claim": "Unique nonnegative remainder and exact representability interval for i64 floor seconds.",
+      "limits": "Integer inputs only. A floating seconds field can lose nanoseconds.",
+      "references": ["Rust"], "tests": ["duration_series", "checked_limits", "formal_bridge"]
+    },
+    {
+      "id": "duration",
+      "algorithm": "Duration rounding and uniform time-series recurrence",
+      "rust": ["src/duration.rs:round", "src/series.rs:next"],
+      "tools": [],
+      "proofs": ["duration_round", "series_step"],
+      "claim": "Floor and ceiling bracket the input. Nearest error is at most half a step with ties upward. A positive step advances the cursor.",
+      "limits": "Positive integer steps and representable results. Iterator termination and checked overflow are tested separately.",
+      "references": ["Rust"], "tests": ["duration_series", "formal_bridge"]
+    },
+    {
+      "id": "calendar",
+      "algorithm": "March-based Gregorian and Julian day numbers, mixed reform and MJD",
+      "rust": ["src/calendar.rs:gregorian_to_jdn", "src/calendar.rs:julian_to_jdn", "src/calendar.rs:jd_to_mjd"],
+      "tools": ["lsk_info", "delta_at", "utc_to_tai", "tai_to_utc", "utc_to_et", "et_to_utc", "utc_to_ut1", "ut1_to_utc", "format_utc", "etcal", "wgc_et_to_calendar", "wgc_format_output"],
+      "proofs": ["calendar_cycles", "calendar_anchors", "modified_julian"],
+      "claim": "400-year and four-year periods, reform continuity, J2000 and GNSS anchors, JD to MJD shift.",
+      "limits": "Valid civil dates. Reform gap rejection and inverse conversion require Rust checks.",
+      "references": ["USNO", "SOFA"], "tests": ["checked_limits", "naif_alignment", "formal_bridge"]
+    },
+    {
+      "id": "kernel",
+      "algorithm": "SPICE date literals and decimal digit accumulation",
+      "rust": ["src/kernel_date.rs:parse_kernel_date", "src/kernel_date.rs:expand_year", "src/naif.rs:parse_f64", "src/lsk.rs:parse_lsk"],
+      "tools": ["lsk_info", "sclk_to_et", "et_to_sclk"],
+      "proofs": ["kernel_year", "decimal_digit"],
+      "claim": "Two-digit years expand into 1969 through 2068 preserving their low digits. An exact base-ten accumulation step recovers its digit.",
+      "limits": "No grammar or floating parser equivalence claim. A kernel date is a bare constant with no automatic time-scale interpretation.",
+      "references": ["Kernels", "TPARSE"], "tests": ["kernel_date_grammar_exact", "kernel_date_fractional_exact", "naif_numbers", "kernel_validation"]
+    },
+    {
+      "id": "utc",
+      "algorithm": "Post-1971 step UTC, TAI anchors and optional frozen leap policy",
+      "rust": ["src/convert.rs:utc_to_tai", "src/convert.rs:tai_to_utc", "src/leap.rs:delta_at_for_jdn"],
+      "tools": ["lsk_info", "delta_at", "utc_to_tai", "tai_to_utc", "utc_to_et", "et_to_utc", "utc_to_ut1", "ut1_to_utc", "format_utc"],
+      "proofs": ["civil_day", "frozen_lookup"],
+      "claim": "Given adjacent offsets differing by at most one second, whole labels occupy a half-open TAI interval of 86399, 86400 or 86401 seconds. Freezing intersects two date bounds.",
+      "limits": "Requires valid leap entries. The bundled LSK holds its last offset beyond 2017-01-01. Check current IERS announcements.",
+      "references": ["LSK", "NAIF", "SOFA"], "tests": ["leap_policy", "time_contract", "scientific_integrity", "formal_bridge"]
+    },
+    {
+      "id": "historical",
+      "algorithm": "SOFA DAT segment selection and historical UTC rate",
+      "rust": ["src/leap.rs:historical_offset", "src/convert.rs:historical_utc_day", "src/convert.rs:utc_to_tai"],
+      "tools": [],
+      "proofs": ["historical_segment", "historical_inverse"],
+      "claim": "A valid day fraction remains below the next segment. The drift scaling with a nonnegative daily rate is invertible.",
+      "limits": "Explicit SOFA source for 1960 through 1971 only. Table entries, mini-leaps and nanosecond rounding need separate validation.",
+      "references": ["SOFA"], "tests": ["pre_1972", "scientific_integrity"]
+    },
+    {
+      "id": "tt",
+      "algorithm": "TT(TAI) origin translation",
+      "rust": ["src/convert.rs:tai_to_tt", "src/convert.rs:tt_to_tai", "src/contract.rs:tt_seconds"],
+      "tools": ["tai_to_tt"],
+      "proofs": ["tt_origin"],
+      "claim": "TAI midnight seconds plus 32.184 minus 43200 equals seconds relative to the exact TT origin. Translation is reversible.",
+      "limits": "TT(TAI) only. TT(BIPM) and custom NAIF DELTET paths have different contracts.",
+      "references": ["SOFA", "IAU2000"], "tests": ["scientific_integrity", "time_contract", "formal_bridge"]
+    },
+    {
+      "id": "gnss",
+      "algorithm": "Nominal GPS and BeiDou origins and full signed BDT weeks",
+      "rust": ["src/convert.rs:tai_to_gps", "src/convert.rs:checked_gps_to_tai", "src/bdt.rs:from_epoch", "src/bdt.rs:week_nanoseconds"],
+      "tools": ["tai_to_gps", "gps_to_tai"],
+      "proofs": ["gnss_origins", "signed_week"],
+      "claim": "Given nominal offsets 19 and 33 seconds, elapsed GPS minus BDT is 1356 weeks plus 14 seconds. Signed BDT weeks reconstruct the integer epoch.",
+      "limits": "Ideal clocks. Negative BDT is a mathematical extension. No broadcast corrections or truncated week recovery.",
+      "references": ["ESA", "ITU", "LSK"], "tests": ["bdt", "scientific_integrity", "formal_bridge"]
+    },
+    {
+      "id": "coordinates",
+      "algorithm": "IAU TT to TCG and TDB to TCB affine rate transformations",
+      "rust": ["src/coord.rs:tai_to_tcg", "src/coord.rs:tcg_to_tai", "src/coord.rs:tcb_minus_tdb", "src/coord.rs:tcb_to_tai"],
+      "tools": [],
+      "proofs": ["coordinate_inverse", "iau_rates"],
+      "claim": "For L below one the evaluated affine map satisfies the defining equation and its inverse. Both published rates are in (0,1).",
+      "limits": "The TCB path also needs scientific TDB. The rates and TDB0 are defining inputs.",
+      "references": ["IAU2000", "IAU2006", "SOFA"], "tests": ["tcg_tcb", "formal_bridge"]
+    },
+    {
+      "id": "unitim",
+      "algorithm": "N0067 UNITIM periodic term at TDT and three inverse updates",
+      "rust": ["src/naif.rs:tt_to_et", "src/naif.rs:et_to_tt_parts", "src/contract.rs:utc_to_et"],
+      "tools": ["wgc_week_tow_to_et", "wgc_gps_seconds_to_et", "wgc_et_to_gps_seconds", "wgc_gps_seconds_to_week_tow", "wgc_format_output", "wgc_et_to_calendar", "sclk_to_et", "et_to_sclk"],
+      "proofs": ["periodic_bound", "periodic_lipschitz", "naif_contraction", "iteration_error", "unitim_inverse_three"],
+      "claim": "For nominal LSK decimals, three inverse steps after forward evaluation leave at most 0.001657 times (3.36e-10)^3 seconds of exact iteration error.",
+      "limits": "Excludes roundoff and model error. Custom constants require a new bound. SCLK uses this branch for TDT correlations.",
+      "references": ["UNITIM", "LSK", "NAIF"], "tests": ["time_contract", "naif_alignment", "formal_bridge"]
+    },
+    {
+      "id": "legacy_et",
+      "algorithm": "Legacy ET forward fixed point and direct inverse",
+      "rust": ["src/convert.rs:tai_to_et", "src/convert.rs:checked_et_to_tai", "src/convert.rs:utc_to_et"],
+      "tools": ["utc_to_et", "et_to_utc", "sclk_to_et"],
+      "proofs": ["periodic_bound", "periodic_lipschitz", "naif_contraction", "iteration_error"],
+      "claim": "For nominal decimal parameters the correction contracts differences by at most 3.36e-10 per exact step relative to a fixed point.",
+      "limits": "Forward uses up to four iterations. Do not transfer checked TimeContext bit comparisons to this route. SCLK can use the inverse for its auxiliary TAI result.",
+      "references": ["NAIF", "LSK"], "tests": ["spice_golden", "naif_alignment", "formal_bridge"]
+    },
+    {
+      "id": "jdutc",
+      "algorithm": "N0067 TTRANS formal Julian UTC",
+      "rust": ["src/naif/utc.rs:julian_utc", "src/contract/naif_utc.rs:et_to_spice_julian_utc"],
+      "tools": [],
+      "proofs": ["formal_leap", "civil_day"],
+      "claim": "The inserted leap label maps to the next formal midnight, including the exact 86400-second boundary.",
+      "limits": "Non-injective. Native table validation, the 140-entry cap and pre-table behavior are checked against captures.",
+      "references": ["NAIF", "UNITIM"], "tests": ["native_jdutc_exact", "native_jdutc_raw_exact"]
+    },
+    {
+      "id": "compact_tdb",
+      "algorithm": "HEASARC two-term geocentric approximation",
+      "rust": ["src/tdb.rs:tdb_minus_tt_seconds", "src/tdb.rs:tdb_to_tai"],
+      "tools": [],
+      "proofs": ["compact_bound", "iteration_error"],
+      "claim": "The absolute correction is at most 0.001672 seconds for any angle.",
+      "limits": "An amplitude bound does not bound physical error. The general iteration theorem needs a separate Lipschitz hypothesis.",
+      "references": ["HEASARC"], "tests": ["tdb"]
+    },
+    {
+      "id": "fairhead",
+      "algorithm": "ERFA geocentric Fairhead-Bretagnon series, five power bands and JPL mass adjustment",
+      "rust": ["src/dtdb.rs:dtdb_minus_tt_split", "src/dtdb.rs:tdb_iau_to_tai", "src/contract.rs:to_tdb"],
+      "tools": [],
+      "proofs": ["split_date", "band_bound", "fairhead_horner", "jpl_adjustment", "fairhead_bound", "iteration_error"],
+      "claim": "Within the checked interval, Horner equals the polynomial. Band sums are bounded by absolute amplitudes. A combined amplitude budget of 0.00199 seconds implies a total correction at most 0.002 seconds.",
+      "limits": "Rust checks the decimal amplitude budget for 787 rows. No proof of source coefficients, phase accuracy, inverse convergence or DE405 residuals. Checked TT JD 2433282.5 to 2469807.5 inclusive.",
+      "references": ["Fairhead1990", "ERFA", "IAU2006"], "tests": ["dtdb_iau", "formal_bridge"]
+    },
+    {
+      "id": "observer",
+      "algorithm": "ERFA topocentric TDB correction with ten terms",
+      "rust": ["src/dtdb.rs:dtdb_minus_tt_at_observer", "src/contract.rs:to_tdb_at_observer"],
+      "tools": [],
+      "proofs": ["geocenter", "observer_linear", "split_date"],
+      "claim": "At fixed phase factors, scaling both coordinates scales the correction and the geocenter cancels it.",
+      "limits": "Supply UT1 fraction, east-positive longitude in radians and cylindrical distances in km. No proof of observer inputs or spacecraft proper time.",
+      "references": ["ERFA", "SOFA"], "tests": ["dtdb_observer"]
+    },
+    {
+      "id": "ut1",
+      "algorithm": "Daily finals2000A and leap-aware linear interpolation on the TAI axis",
+      "rust": ["src/eop.rs:from_finals2000a_series", "src/eop.rs:ut1_minus_utc", "src/convert.rs:ut1_minus_utc", "src/convert.rs:ut1_to_tai"],
+      "tools": ["utc_to_ut1", "ut1_to_utc"],
+      "proofs": ["modified_julian", "leap_interpolation", "raw_interpolation_bias", "dut_endpoints", "dut_convex", "iteration_error"],
+      "claim": "Translating DUT1 endpoints to the query offset preserves UT1-TAI interpolation. Endpoints agree and UT1-TAI stays within their hull for a fraction in [0,1].",
+      "limits": "Valid EOP bracket required. Inspect uses_prediction or request observed_only. The raw MJD method includes a fraction of the leap step. No subdaily terms or measurement guarantee. The inverse checks its residual.",
+      "references": ["IERS", "Astropy", "SOFA"], "tests": ["ut1", "scientific_integrity"]
+    },
+    {
+      "id": "sclk",
+      "algorithm": "Type-1 segmented clock correlation, mixed radices and partitions",
+      "rust": ["src/sclk.rs:parallel_seconds", "src/sclk.rs:ticks_from_parallel", "src/sclk.rs:partition_totals", "src/sclk.rs:fields_from_ticks"],
+      "tools": ["sclk_to_et", "et_to_sclk"],
+      "proofs": ["sclk_segment", "sclk_partition", "sclk_radix"],
+      "claim": "A fixed segment with nonzero rate and scale is invertible. Integer partition translation preserves the interval. Positive radix quotient and remainder reconstruct ticks.",
+      "limits": "Requires the same segment. Discrete rounding, overlapping partitions, parser state and kernel regressions use CSPICE evidence.",
+      "references": ["SCLK", "Kernels"], "tests": ["sclk", "sclk_partition_native", "sclk_pool", "sclk_spice"]
+    },
+    {
+      "id": "display",
+      "algorithm": "Civil final-minute carry, decimal display and WebGeocalc week formatting",
+      "rust": ["src/format.rs:normalize_datetime", "src/format.rs:etcal", "src/wgc_gps.rs:parse_week_tow", "src/wgc_gps.rs:display_week_tow", "src/wgc_gps.rs:fixed_decimal", "src/wgc_gps/output.rs:format_output"],
+      "tools": ["format_utc", "etcal", "wgc_week_tow_to_et", "wgc_et_to_gps_seconds", "wgc_gps_seconds_to_week_tow", "wgc_format_output", "wgc_et_to_calendar"],
+      "proofs": ["calendar_carry", "wgc_input_wrap", "wgc_week", "display_round"],
+      "claim": "Final minute and day thresholds agree. WGC input week multiplication is exact only from -3550 to 3550. Whole unsaturated signed seconds reconstruct from a truncated week. Magnitude rounding errs by at most half a display unit.",
+      "limits": "WGC strings, signed zero, saturation and parsing use captured cases. Display rounding is lossy. Only documented CUSTOM pictures are supported.",
+      "references": ["WGC", "TIMOUT", "NAIF"], "tests": ["formatting", "wgc_formats", "wgc_gps_input", "wgc_gps_reference"]
+    }
+  ]
+}

@@ -48,6 +48,7 @@ return `-32600`. The server advertises only protocol version
 
 | Tool | Required arguments |
 |---|---|
+| `scientific_evidence` | Optional `tool` or `algorithm` selector |
 | `lsk_info` | — |
 | `delta_at` | `jdn`, or `year`/`month`/`day` |
 | `utc_to_tai` | UTC fields |
@@ -89,6 +90,11 @@ the checked ET path rejects non-finite values. Use `wgc_format_output` for obser
 CUSTOM pictures. See docs/API.md for the supported tokens and precision.
 Keep serde_json's `float_roundtrip` feature enabled: changing a decoded ET
 by one binary64 unit can change WGC GPS and calendar display results.
+
+For scientific claims, query `scientific_evidence` with the tool name
+and report relevant assumptions alongside the result. Keep numerical
+comparisons separate from theorems. The legacy `utc_to_et` tool and the
+checked Rust `TimeContext` use distinct evaluation orders.
 
 ## Example call
 

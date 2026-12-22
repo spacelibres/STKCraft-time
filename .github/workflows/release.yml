@@ -9,6 +9,8 @@ permissions:
   contents: write
 
 jobs:
+  formal:
+    uses: ./.github/workflows/formal.yml
   bindings:
     uses: ./.github/workflows/bindings.yml
   build:
@@ -89,7 +91,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [build, bindings]
+    needs: [build, bindings, formal]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

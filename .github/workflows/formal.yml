@@ -1,0 +1,48 @@
+name: Scientific contracts
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  mathlib:
+    name: Lean models and Rust witnesses
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Generate exact observations from the compiled crate
+        env:
+          STKCRAFT_LEAN_WITNESSES: "1"
+        run: cargo test --locked --features mcp --test formal_bridge --test scientific_evidence -- --nocapture
+      - name: Install the pinned Linux Lean distribution
+        working-directory: formal
+        run: |
+          version=$(sed 's|^leanprover/lean4:v||' lean-toolchain)
+          file="lean-$version-linux.tar.zst"
+          curl -fLsS --retry 3 "https://github.com/leanprover/lean4/releases/download/v$version/$file" -o "$RUNNER_TEMP/$file"
+          echo "dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  $RUNNER_TEMP/$file" | sha256sum -c
+          tar --zstd -xf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-$version-linux/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mathlib
+          key: mathlib-linux-${{ hashFiles('formal/lean-toolchain', 'formal/lake-manifest.json') }}
+      - name: Load locked mathlib dependencies
+        working-directory: formal
+        run: |
+          lean --version
+          git clone --depth 1 --branch v4.37.1 https://github.com/leanprover-community/mathlib4.git .lake/packages/mathlib
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = "$(jq -r '.packages[] | select(.name == "mathlib") | .rev' lake-manifest.json)"
+          lake exe cache get Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds Mathlib.Tactic.Linarith Mathlib.Tactic.FieldSimp Mathlib.Tactic.Ring Mathlib.Tactic.NormNum
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Check models, allowed axioms and compiled Rust observations
+        working-directory: formal
+        run: |
+          lake build
+          lake env lean -DwarningAsError=true Audit.lean
+          test "$(grep -c '^example :' .lake/RustWitnesses.lean)" = 111
+          lake env lean -DwarningAsError=true .lake/RustWitnesses.lean

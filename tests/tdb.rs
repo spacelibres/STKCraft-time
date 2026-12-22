@@ -1,4 +1,4 @@
-//! Tests for the distinction between NAIF `ET` and ESA `TDB`.
+//! Tests for the distinction between NAIF ET and the HEASARC approximation.
 
 use stkcraft_time::convert::{tai_to_et, tt_to_tai};
 use stkcraft_time::tdb::{tai_to_tdb, tdb_to_tai};
@@ -9,7 +9,7 @@ fn lsk() -> LeapSecondTable {
 }
 
 #[test]
-fn esa_tdb_and_naif_et_agree_within_model_error() {
+fn heasarc_and_naif_offsets_are_close_at_five_sample_epochs() {
     let table = lsk();
 
     for days in [-400.0, -100.0, 0.0, 100.0, 400.0] {

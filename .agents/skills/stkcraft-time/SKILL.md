@@ -33,6 +33,12 @@ follow AGENTS.md and preserve every scientific input and raw result.
 
 ## Verification
 
+For each numerical algorithm, maintain the mapped sources, assumptions,
+Lean theorem names and Rust tests in `docs/reference/algorithms.json`.
+Follow `docs/reference/ALGORITHMS.md` to run the pinned mathlib build,
+axiom audit and Rust witness replay. Preserve numerical comparisons as
+independent evidence. State the limits of each mathematical model.
+
 ```sh
 cargo fmt --all -- --check
 cargo test --all-targets
