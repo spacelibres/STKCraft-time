@@ -16,6 +16,8 @@ The format follows Keep a Changelog. This crate uses semantic versioning.
 
 ### Fixed
 
+- Point the coordinate-time evidence to the current IAU resolutions
+  index so readers can retrieve the 2006 B3 definition of TDB.
 - Correct the attribution of the compact geocentric TDB test to NASA
   HEASARC. Clarify the distinct ET paths and the hypotheses required
   to justify iterative inversion. Numerical conversions are unchanged.

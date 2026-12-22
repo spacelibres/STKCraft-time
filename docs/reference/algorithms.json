@@ -15,7 +15,7 @@
     "ESA": "https://gssc.esa.int/navipedia/index.php/Time_References_in_GNSS",
     "ITU": "https://www.itu.int/hub/2023/06/the-beidou-navigation-satellite-system-and-the-utc-leap-second/",
     "IAU2000": "https://doi.org/10.1086/378162",
-    "IAU2006": "https://www.iau.org/static/resolutions/IAU2006_Resol3.pdf",
+    "IAU2006": "https://www.iau.org/Iau/Iau/Publications/List-of-Resolutions.aspx",
     "UNITIM": "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/unitim_c.html",
     "HEASARC": "https://heasarc.gsfc.nasa.gov/docs/xte/abc/time_tutorial.html",
     "Fairhead1990": "https://ui.adsabs.harvard.edu/abs/1990A%26A...229..240F/abstract",
