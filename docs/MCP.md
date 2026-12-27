@@ -151,6 +151,9 @@ value is not integral.
 {"jsonrpc":"2.0","id":42,"method":"tools/call","params":{"name":"scientific_evidence","arguments":{"tool":"utc_to_et"}}}
 ```
 
+Use `{"algorithm":"implicit_et"}` for the Rust fixed point and velocity
+scale. The `utc_to_et` tool keeps its legacy evaluation order.
+
 Omit both filters to enumerate the catalog, including Rust-only models.
 Use `{"algorithm":"fairhead"}` for a single model. Unknown keys, unknown
 names and simultaneous filters return a tool error. The tool reads the

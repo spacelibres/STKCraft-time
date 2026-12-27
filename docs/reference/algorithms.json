@@ -129,6 +129,16 @@
       "references": ["UNITIM", "LSK", "NAIF"], "tests": ["time_contract", "naif_alignment", "formal_bridge"]
     },
     {
+      "id": "implicit_et",
+      "algorithm": "Checked implicit DELTET fixed point, direct inverse and velocity scale",
+      "rust": ["src/implicit_et.rs:evaluate", "src/implicit_et.rs:epoch_from_et", "src/naif.rs:angles"],
+      "tools": [],
+      "proofs": ["periodic_lipschitz", "iteration_error", "implicit_et_unique", "periodic_hasDerivAt", "implicit_et_rate"],
+      "claim": "For a strict contraction a real solution is unique if it exists. A differentiable solution has rate 1/(1-P'(ET)).",
+      "limits": "Rust API only. Requires stable binary64 equality within 64 steps. Excludes rounding, physical accuracy, existence, differentiability and UNITIM bit parity.",
+      "references": ["NAIF", "LSK"], "tests": ["implicit_et"]
+    },
+    {
       "id": "legacy_et",
       "algorithm": "Legacy ET forward fixed point and direct inverse",
       "rust": ["src/convert.rs:tai_to_et", "src/convert.rs:checked_et_to_tai", "src/convert.rs:utc_to_et"],

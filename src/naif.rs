@@ -8,10 +8,15 @@ use crate::{math, LeapSecondTable};
 
 pub(crate) mod utc;
 
+/// Shared DELTET angles in radians. Callers choose the independent time scale.
+pub(crate) fn angles(t: f64, eb: f64, m0: f64, m1: f64) -> (f64, f64) {
+    let mean = m0 + m1 * t;
+    (mean, mean + eb * math::sin(mean))
+}
+
 /// N0067 UNITIM TDT to TDB: evaluate the periodic term at the input TT.
 pub(crate) fn tt_to_et(tt: f64, lsk: &LeapSecondTable) -> f64 {
-    let anomaly = lsk.m0 + lsk.m1 * tt;
-    let eccentric = anomaly + lsk.eb * math::sin(anomaly);
+    let (_, eccentric) = angles(tt, lsk.eb, lsk.m0, lsk.m1);
     tt + lsk.k * math::sin(eccentric)
 }
 
@@ -24,8 +29,7 @@ pub(crate) fn et_to_tt(et: f64, lsk: &LeapSecondTable) -> f64 {
 pub(crate) fn et_to_tt_parts(et: f64, [k, eb, m0, m1]: [f64; 4]) -> f64 {
     let mut tt = et;
     for _ in 0..3 {
-        let anomaly = m0 + m1 * tt;
-        let eccentric = anomaly + eb * math::sin(anomaly);
+        let (_, eccentric) = angles(tt, eb, m0, m1);
         tt = et - k * math::sin(eccentric);
     }
     tt

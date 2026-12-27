@@ -12,7 +12,7 @@
 
 # `stkcraft-time` API guide
 
-This guide shows how to call the public API of `stkcraft-time` 0.2.9. It
+This guide shows how to call the public API of `stkcraft-time` 0.2.10. It
 is task-oriented: each section answers "which function do I call, and what
 data do I need to load first?" For item-level reference documentation,
 run:
@@ -63,13 +63,13 @@ replaces it.
 
 ```toml
 [dependencies]
-stkcraft-time = "0.2.9"
+stkcraft-time = "0.2.10"
 
 # no_std + alloc:
-# stkcraft-time = { version = "0.2.9", default-features = false }
+# stkcraft-time = { version = "0.2.10", default-features = false }
 
 # or pin the repository:
-# stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.9" }
+# stkcraft-time = { git = "https://github.com/spacelibres/STKCraft-time", tag = "v0.2.10" }
 ```
 
 The internal epoch representation is integer seconds plus nanoseconds;
@@ -410,6 +410,24 @@ TDB, returning a separate `IauTdb` type. There is no implicit conversion
 between those types. The scientific context ignores mutable LSK constants
 and guards the model's 1950-2050 date interval. See
 [Time contracts](TIME_CONTRACT.md) for units, origins, metadata and limits.
+
+For a caller whose model specifies `ET = TT + P(ET)`, choose
+`ImplicitEtModel` explicitly. This Rust interface reports the ET value
+and velocity scale together at the converged epoch. In a function returning
+`Result<_, stkcraft_time::ImplicitEtError>` with a selected table and epoch:
+
+```rust
+let model = stkcraft_time::ImplicitEtModel::from_lsk(&lsk)?;
+let sample = model.evaluate(epoch)?;
+let velocity_km_per_tai_s = velocity_km_per_et_s * sample.d_et_d_tai;
+let recovered = model.epoch_from_et(sample.et_seconds)?;
+```
+
+The input is continuous TAI. The output is approximate TDB seconds past
+J2000. The direct inverse accepts a TAI displacement of at most 10^13 s
+from 2000-01-01 noon TAI. Binary64 ET may lose nanoseconds. Preserve the
+source epoch and the LSK identity. See [model evidence](reference/ALGORITHMS.md)
+for the fixed point and rate assumptions.
 
 For native SPK10 initialization or another explicitly selected TTRANS
 JDUTC consumer, use the direct checked scalar path. With the original
@@ -842,6 +860,21 @@ This list is enforced, not illustrative: `tests/api_index.rs` parses every
 `pub fn`/`struct`/`enum`/`const`/`type`/`trait` in `src/` and fails the
 build when an item is missing from this section, or when a name here no
 longer exists.
+
+### `implicit_et`
+
+```rust
+pub enum ImplicitEtError { InvalidCoefficients, OutOfRange, NonConvergent }
+pub struct EtEvaluation { pub et_seconds: f64, pub d_et_d_tai: f64 }
+pub struct ImplicitEtModel { /* validated parameters */ }
+
+impl ImplicitEtModel {
+    pub fn new(delta_t_a: f64, k: f64, eb: f64, m0: f64, m1: f64) -> Result<Self, ImplicitEtError>;
+    pub fn from_lsk(lsk: &LeapSecondTable) -> Result<Self, ImplicitEtError>;
+    pub fn evaluate(self, epoch: Epoch) -> Result<EtEvaluation, ImplicitEtError>;
+    pub fn epoch_from_et(self, et: f64) -> Result<Epoch, ImplicitEtError>;
+}
+```
 
 ### `calendar`
 
