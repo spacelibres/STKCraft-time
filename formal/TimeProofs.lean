@@ -229,6 +229,49 @@ theorem periodic_lipschitz (k m0 m1 eb x y : ℝ) :
   rw [← mul_sub, abs_mul, mul_assoc]
   exact mul_le_mul_of_nonneg_left ((Real.abs_sin_sub_sin_le _ _).trans he) (abs_nonneg _)
 
+theorem implicit_et_unique (k m0 m1 eb tt x y : ℝ)
+    (hq : |k| * ((1 + |eb|) * |m1|) < 1)
+    (hx : tt + periodic k m0 m1 eb x = x)
+    (hy : tt + periodic k m0 m1 eb y = y) : x = y := by
+  by_contra h
+  have hd : 0 < |x - y| := abs_pos.mpr (sub_ne_zero.mpr h)
+  have heq : periodic k m0 m1 eb x - periodic k m0 m1 eb y = x - y := by linarith
+  have bound := periodic_lipschitz k m0 m1 eb x y
+  rw [heq] at bound
+  exact (not_lt_of_ge bound) (mul_lt_of_lt_one_left hd hq)
+
+def periodicSlope (k m0 m1 eb t : ℝ) : ℝ :=
+  k * Real.cos (anomaly m0 m1 eb t) * (1 + eb * Real.cos (m0 + m1 * t)) * m1
+
+theorem periodic_hasDerivAt (k m0 m1 eb t : ℝ) :
+    HasDerivAt (periodic k m0 m1 eb) (periodicSlope k m0 m1 eb t) t := by
+  have hm : HasDerivAt (fun x : ℝ => m0 + m1 * x) m1 t := by
+    simpa using (((hasDerivAt_id' t).const_mul m1).const_add m0)
+  have h := ((hm.add (hm.sin.const_mul eb)).sin.const_mul k)
+  unfold periodicSlope anomaly
+  convert h using 1
+  · rfl
+  · simp only [Pi.add_apply]
+    ring
+
+-- Conditional on differentiability of the real solution, with a constant
+-- TT-TAI offset. The derivative is for physical rates, not rounded output.
+theorem implicit_et_rate (k m0 m1 eb offset t d : ℝ) (e : ℝ → ℝ)
+    (he : HasDerivAt e d t)
+    (hf : ∀ x, x + offset + periodic k m0 m1 eb (e x) = e x) :
+    d = 1 / (1 - periodicSlope k m0 m1 eb (e t)) := by
+  have h := ((hasDerivAt_id' t).add_const offset).add
+    ((periodic_hasDerivAt k m0 m1 eb (e t)).comp t he)
+  change HasDerivAt (fun x => x + offset + periodic k m0 m1 eb (e x)) _ t at h
+  rw [funext hf] at h
+  have hprod : d * (1 - periodicSlope k m0 m1 eb (e t)) = 1 := by
+    linarith [h.unique he]
+  have hn : 1 - periodicSlope k m0 m1 eb (e t) ≠ 0 := by
+    intro hz
+    rw [hz, mul_zero] at hprod
+    exact zero_ne_one hprod
+  exact (eq_div_iff hn).mpr hprod
+
 theorem naif_contraction (x y : ℝ) :
     let f := periodic 0.001657 6.239996 0.000000199096871 0.01671
     |f x - f y| ≤ 0.000000000336 * |x - y| := by

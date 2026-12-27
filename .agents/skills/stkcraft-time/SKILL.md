@@ -60,6 +60,11 @@ cargo build --locked --no-default-features --target thumbv7em-none-eabi
   It returns checked `NaifEt`; only `.seconds()` crosses into legacy f64
   geometry APIs. Scientific TDB is an explicit `ScientificContext` with a
   distinct `IauTdb` type and no implicit conversion to NAIF ET.
+- When the caller specifies the implicit ET equation, use
+  `ImplicitEtModel::from_lsk(&lsk)?.evaluate(epoch)?`. Keep `et_seconds`
+  and `d_et_d_tai` together. Propagate non-convergence and preserve LSK
+  provenance. Query `scientific_evidence` with `{"algorithm":"implicit_et"}`.
+  The MCP `utc_to_et` tool retains the legacy route.
 - For a native SPK10 packet epoch, use
   `TimeContext::new(&lsk).et_to_spice_julian_utc(et)?.days()` to obtain
   TTRANS JDUTC directly. This explicit path requires IERS-only/TableDriven

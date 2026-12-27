@@ -156,6 +156,8 @@ jobs:
 
 
   publish-python:
+    # v0.2.10 ships on GitHub and crates.io only. Keep the binding tests and artifacts.
+    if: github.ref_name != 'v0.2.10'
     name: Publish Python distribution
     needs: release
     runs-on: ubuntu-latest
@@ -183,6 +185,8 @@ jobs:
           fi
           python -m twine upload --non-interactive --skip-existing python-dist/*
   publish-npm:
+    # v0.2.10 ships on GitHub and crates.io only. Keep the binding tests and artifacts.
+    if: github.ref_name != 'v0.2.10'
     name: Publish JavaScript distribution
     needs: release
     runs-on: ubuntu-latest

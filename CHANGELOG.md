@@ -4,6 +4,22 @@ All notable changes to `stkcraft-time` are documented here.
 
 The format follows Keep a Changelog. This crate uses semantic versioning.
 
+## [0.2.10] - 2026-12-27
+
+### Added
+
+- `ImplicitEtModel` returns ET and its TAI rate at the same fixed point.
+  The checked inverse rounds a signed displacement to nanoseconds. Invalid
+  coefficients, numeric range errors and iteration failures are distinct.
+- Add real uniqueness, derivative and conditional rate proofs, Rust
+  regressions and the `implicit_et` scientific evidence entry.
+
+### Changed
+
+- Share DELTET angle evaluation while retaining the operation order of
+  UNITIM and legacy conversions. Keep binding verification and GitHub
+  artifacts. Registry publication for this version is limited to crates.io.
+
 ## [0.2.9] - 2026-12-22
 
 ### Added

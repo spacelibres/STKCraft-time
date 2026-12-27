@@ -261,8 +261,7 @@ pub fn tai_to_et(epoch: Epoch, lsk: &LeapSecondTable) -> f64 {
     let mut et = base;
 
     for _ in 0..4 {
-        let mean_anomaly = lsk.m0 + lsk.m1 * et;
-        let eccentric_anomaly = mean_anomaly + lsk.eb * math::sin(mean_anomaly);
+        let (_, eccentric_anomaly) = crate::naif::angles(et, lsk.eb, lsk.m0, lsk.m1);
         let next = base + lsk.k * math::sin(eccentric_anomaly);
         if math::abs(next - et) < 1e-12 {
             return next;
@@ -279,8 +278,7 @@ pub fn et_to_tai(et: f64, lsk: &LeapSecondTable) -> Epoch {
 }
 
 pub(crate) fn checked_et_to_tai(et: f64, lsk: &LeapSecondTable) -> Option<Epoch> {
-    let mean_anomaly = lsk.m0 + lsk.m1 * et;
-    let eccentric_anomaly = mean_anomaly + lsk.eb * math::sin(mean_anomaly);
+    let (_, eccentric_anomaly) = crate::naif::angles(et, lsk.eb, lsk.m0, lsk.m1);
     let tai = et - lsk.delta_t_a + 43_200.0 - lsk.k * math::sin(eccentric_anomaly);
     Epoch::checked_from_tai_seconds(tai)
 }

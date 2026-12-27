@@ -119,6 +119,11 @@ fn evidence_distinguishes_calculation_routes_and_rejects_invalid_queries() {
         .map(|a| a["id"].as_str().unwrap())
         .collect();
     assert!(ids.contains(&"legacy_et") && !ids.contains(&"unitim"));
+    assert!(!ids.contains(&"implicit_et"));
+    let implicit = evidence(json!({"algorithm":"implicit_et"})).unwrap();
+    let route = &implicit["algorithms"][0];
+    assert_eq!(route["tools"], json!([]));
+    assert!(strings(route, "proofs").any(|name| name == "implicit_et_rate"));
     let ut1 = evidence(json!({"algorithm":"ut1"})).unwrap();
     assert!(ut1["algorithms"][0]["limits"]
         .as_str()
